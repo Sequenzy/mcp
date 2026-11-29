@@ -81,6 +81,29 @@ describe("subscriber MCP tools", () => {
       undefined,
       "c"
     );
+
+    await handleToolCall("start_subscriber_operation", {
+      companyId: "c",
+      kind: "update_attributes",
+      requestKey: "attrs-1",
+      attributes: { "7_day_usage": 0 },
+      onlyIfMissing: true,
+      audience: { activeOnly: true },
+      triggerAutomations: false,
+    });
+    expect(mockApiRequest).toHaveBeenLastCalledWith(
+      "POST",
+      "/api/v1/subscribers/operations",
+      {
+        kind: "update_attributes",
+        requestKey: "attrs-1",
+        attributes: { "7_day_usage": 0 },
+        onlyIfMissing: true,
+        audience: { activeOnly: true },
+        triggerAutomations: false,
+      },
+      "c"
+    );
   });
 
   it("follows nextCursor instead of counting pages when search_subscribers has no limit", async () => {

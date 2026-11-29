@@ -102,17 +102,17 @@ export const OPENAI_JUSTIFICATIONS_PART_2: Readonly<
   },
   start_subscriber_operation: {
     readOnly:
-      "Writes data: creates a background operation that adds tags to every contact matching the audience (all contacts when audience is omitted), creating missing tag definitions.",
+      "Writes data: creates a background operation that adds tags or updates custom attributes on every contact matching the audience (all contacts when audience is omitted).",
     destructive:
-      "Tags can reach the whole contact base; with triggerAutomations true, tag_added sequences start and their emails cannot be recalled. requestKey prevents duplicate runs and cancel stops later pages, but applied tags remain.",
+      "Updates can reach the whole contact base and overwrite or clear attributes (when values are null); with triggerAutomations true, matching sequences start and their emails cannot be recalled. requestKey prevents duplicate runs and cancel stops later pages, but applied changes remain.",
     openWorld:
-      "With triggerAutomations, tag_added sequences send email to the tagged contacts, who are real external recipients.",
+      "With triggerAutomations, tag_added or field_changed sequences send email to updated contacts, who are real external recipients.",
     effects:
-      "With triggerAutomations true, tag_added sequences start for every tagged contact and can email them; tags already applied stay if the operation is cancelled.",
+      "With triggerAutomations true, matching sequences start for updated contacts and can email them; changes already applied stay if the operation is cancelled.",
   },
   list_subscriber_operations: {
     readOnly:
-      "Strictly a read: returns the company's 20 most recent tagging operations with progress and failures.",
+      "Strictly a read: returns the company's 20 most recent background contact operations with progress and failures.",
     destructive: "Read-only, so nothing can be deleted, overwritten or sent.",
     openWorld:
       "Reads operation records from the company's own Sequenzy data only.",
@@ -126,13 +126,13 @@ export const OPENAI_JUSTIFICATIONS_PART_2: Readonly<
   },
   cancel_subscriber_operation: {
     readOnly:
-      "Writes data: sets a queued or running tagging operation's status to cancelled.",
+      "Writes data: sets a queued or running background contact operation's status to cancelled.",
     destructive:
-      "Cancellation is final: the operation cannot be resumed and remaining contacts are not tagged unless a new operation is started. Only queued or running operations can be cancelled; applied tags are kept.",
+      "Cancellation is final: the operation cannot be resumed and remaining contacts are not updated unless a new operation is started. Only queued or running operations can be cancelled; applied changes are kept.",
     openWorld:
       "Changes an operation record in the company's workspace; it sends nothing and contacts no outside service.",
     effects:
-      "A cancelled operation cannot be resumed; tagging the remaining contacts needs a new start_subscriber_operation call.",
+      "A cancelled operation cannot be resumed; updating the remaining contacts needs a new start_subscriber_operation call.",
   },
   add_subscriber: {
     readOnly:

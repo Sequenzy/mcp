@@ -2,40 +2,39 @@ import type { Tool } from "../../mcp-types.js";
 
 const companyId = {
   type: "string" as const,
-  description: "Company ID override; otherwise uses the selected company.",
+  description: "Company ID override.",
 };
 const operationId = {
   type: "string" as const,
-  description: "ID returned by start_subscriber_operation.",
+  description: "Operation ID.",
 };
 
 export const subscriberOperationToolDefinitions: Tool[] = [
   {
     name: "start_subscriber_operation",
     description:
-      "Add tags to a whole filtered audience in the background. Returns a durable operation ID; poll get_subscriber_operation or list_subscriber_operations. Reuse requestKey after an uncertain response; changing inputs with the same key is rejected. Tagging needs subscribers:tag, new definitions need tags:write, and triggerAutomations needs automations:trigger. Existing synchronous bulk tag tools remain suitable for up to 500 explicit contacts.",
+      "Background add_tags or update_attributes for a filtered audience. Poll get/list_subscriber_operation. Reuse requestKey on retry (changed inputs: 409). Needs subscribers:tag (+tags:write for new tags) or subscribers:write; automations:trigger if triggerAutomations is true.",
     inputSchema: {
       type: "object",
       properties: {
         companyId,
         kind: {
           type: "string",
-          enum: ["add_tags"],
-          description: "Type of background operation.",
+          enum: ["add_tags", "update_attributes"],
+          description: "Operation kind.",
         },
         requestKey: {
           type: "string",
-          description: "Required unique idempotency key for this request.",
+          description: "Idempotency key.",
         },
         audience: {
           type: "object",
-          description:
-            "Omit for all contacts. Provide either root or filters. Contacts are selected in live bounded pages before applying tags; contacts created after the request are excluded.",
+          description: "Omit for all contacts. Use root or filters.",
           properties: {
             subscriberIds: {
               type: "array",
               items: { type: "string" },
-              description: "Up to 1,000 explicit subscriber IDs.",
+              description: "Up to 1,000 IDs.",
             },
             filters: {
               type: "array",
@@ -65,7 +64,7 @@ export const subscriberOperationToolDefinitions: Tool[] = [
                   },
                 },
               },
-              description: "Nested filter group, maximum depth eight.",
+              description: "Filter group (max depth 8).",
             },
             filterJoinOperator: { type: "string", enum: ["and", "or"] },
             activeOnly: { type: "boolean" },
@@ -76,26 +75,35 @@ export const subscriberOperationToolDefinitions: Tool[] = [
         tags: {
           type: "array",
           items: { type: "string" },
-          description: "Required for add_tags: 1 to 25 tag names.",
+          description: "add_tags: 1-25 tags.",
+        },
+        attributes: {
+          type: "object",
+          properties: {},
+          additionalProperties: true,
+          description:
+            "update_attributes: 1-50 custom attributes (JSON values or null to clear).",
+        },
+        onlyIfMissing: {
+          type: "boolean",
+          description: "update_attributes: skip set values; default false.",
         },
         triggerAutomations: {
           type: "boolean",
-          description: "add_tags only; defaults to false.",
+          description: "Default false.",
         },
       },
-      required: ["kind", "requestKey", "tags"],
+      required: ["kind", "requestKey"],
     },
   },
   {
     name: "list_subscriber_operations",
-    description:
-      "List the company's 20 most recent background tagging operations, including progress and failures.",
+    description: "List 20 recent background contact operations.",
     inputSchema: { type: "object", properties: { companyId } },
   },
   {
     name: "get_subscriber_operation",
-    description:
-      "Read background operation progress and state. A completed tagging operation may have per-contact failures; inspect failed and failures.",
+    description: "Read background operation progress and failures.",
     inputSchema: {
       type: "object",
       properties: { companyId, operationId },
@@ -105,7 +113,7 @@ export const subscriberOperationToolDefinitions: Tool[] = [
   {
     name: "cancel_subscriber_operation",
     description:
-      "Stop future work for a queued/running tagging operation. Already applied tags are retained. Tagging cancellation requires subscriber tagging access.",
+      "Stop future pages of a queued/running operation. Applied changes stay.",
     inputSchema: {
       type: "object",
       properties: { companyId, operationId },

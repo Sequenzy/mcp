@@ -307,14 +307,14 @@ const subscriberOperationOutputProperty: OutputSchemaProperty = {
   properties: {
     id: stringOutputProperty("Operation ID"),
     companyId: stringOutputProperty("Owning company"),
-    kind: stringOutputProperty("add_tags"),
+    kind: stringOutputProperty("add_tags or update_attributes"),
     status: stringOutputProperty(
       "queued, running, completed, failed or cancelled"
     ),
     total: numberOutputProperty("Selected contacts"),
     processed: numberOutputProperty("Processed contacts"),
     succeeded: numberOutputProperty(
-      "Successfully processed contacts, including unchanged tags"
+      "Successfully processed contacts, including unchanged updates"
     ),
     failed: numberOutputProperty("Failed contacts"),
     error: nullableStringOutputProperty("Operation failure reason"),

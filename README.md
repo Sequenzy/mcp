@@ -2648,18 +2648,9 @@ Reads require `emails:read`; saves/clears require `emails:write` and the current
 
 ### Background contact tasks
 
-Use `start_subscriber_operation` to add tags to an entire filtered contact
-audience. Supply `kind: "add_tags"`, `tags` and `requestKey`; reuse the same
-key/settings after an uncertain response. `list_subscriber_operations`,
-`get_subscriber_operation` and `cancel_subscriber_operation` provide the same
-progress and cancellation workflow as Contacts.
+Use `start_subscriber_operation` to add tags (`kind: "add_tags"`, `tags`) or set/clear custom attributes (`kind: "update_attributes"`, `attributes`, optional `onlyIfMissing` to skip contacts that already have a value) across an entire filtered contact audience. Supply a unique `requestKey`; reuse the same key and settings after an uncertain response. `list_subscriber_operations`, `get_subscriber_operation` and `cancel_subscriber_operation` provide the same progress and cancellation workflow as Contacts.
 
-All operations require `subscribers:read`; tagging additionally requires
-`subscribers:tag`, new tag definitions require `tags:write`, and
-`triggerAutomations: true` requires `automations:trigger`. Automation triggering
-defaults to false. Existing synchronous bulk tag tools remain available for up
-to 500 explicit contacts. Background audiences accept up to 1,000 explicit IDs,
-or live filters/list/search criteria without a total audience limit.
+All operations require `subscribers:read`. Tagging additionally requires `subscribers:tag` (plus `tags:write` for new tag definitions), attribute updates require `subscribers:write`, and `triggerAutomations: true` requires `automations:trigger`. Automation triggering defaults to false. Existing synchronous bulk tag tools remain available for up to 500 explicit contacts. Background audiences accept up to 1,000 explicit IDs, or live filters/list/search criteria without a total audience limit.
 
 Selection walks live pages before tagging and excludes contacts created after
 the request. It is not a point-in-time snapshot. Inspect `failed` and `failures`
