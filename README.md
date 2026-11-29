@@ -8,7 +8,7 @@ Connect Sequenzy to Claude Desktop, Claude Code, Codex, Cursor, Windsurf, VS Cod
 
 In clients that support MCP Apps, including compatible ChatGPT and Claude connections, you can review your saved emails and sequences directly in the conversation.
 
-- `render_email` opens the rendered email with **Desktop** (640px) and **Mobile** (375px) views, its subject, preview text and personalization warnings. Pass a campaign ID, template ID, or sequence ID plus node ID using the existing tool inputs. It renders your saved content through Sequenzy's email renderer. Personalization and locale options remain available through the same tool.
+- `render_email` opens the rendered email with **Desktop** (640px) and **Mobile** (375px) views, its subject, preview text and personalization warnings. Pass a campaign ID, template ID, sequence ID plus node ID, or unsaved inline `blocks`/`html` using the existing tool inputs. It renders your saved or inline content through Sequenzy's email renderer. Personalization and locale options remain available through the same tool.
 - `preview_sequence({ companyId, sequenceId })` opens the saved sequence as a connected diagram with triggers, delays, branches and actions. Select an email to render it, switch between available A/B variants, or use the **Emails** tab to browse the sequence's emails. Random splits show their configured allocation. **Refresh** reloads saved content, and failed requests offer an explicit retry.
 - `list_sequence_email_variations`, `generate_sequence_email_variations`, `list_campaign_variations` and `generate_campaign_variations` open the design variations side by side, each rendered as it would send. While some are still generating, the view updates every few seconds for up to five minutes; after a generate call it follows only the new ones. **Use for Email 1** and **Use for every email** (campaigns: **Use this design**) ask for confirmation, then save through `use_sequence_email_variation` or `use_campaign_variation` with your existing permissions and tell your assistant what changed. Nothing changes until you confirm.
 
@@ -205,6 +205,17 @@ Tool results still include `structuredContent`. The large sequence builders
 cover the same work. Calls to tools outside the list are rejected. The list is
 `MUSE_TOOL_NAMES` in `src/tools/muse-profile.ts`.
 
+The Claude Connectors Directory uses a curated hosted surface:
+
+```text
+https://api.sequenzy.com/v1/mcp/claude
+```
+
+It serves the Muse tools plus email and sequence previews, pre-send checks,
+segment creation and sending-domain health, built the same way as Muse. Every
+tool that is not read-only is marked `destructiveHint: true`. The list is
+`CLAUDE_TOOL_NAMES` in `src/tools/muse-profile.ts`.
+
 Remote clients should authenticate with the Sequenzy OAuth flow when supported. Local and automation clients can still use the stdio package below with `SEQUENZY_API_KEY`.
 
 The hosted endpoint and the stdio package support MCP specification
@@ -221,7 +232,7 @@ Machine-readable discovery files:
 
 ### MCP Events
 
-The hosted endpoints (`/v1/mcp`, `/mcp`, `/v1/mcp/openai` and `/v1/mcp/muse`) support
+The hosted endpoints (`/v1/mcp`, `/mcp`, `/v1/mcp/openai`, `/v1/mcp/muse` and `/v1/mcp/claude`) support
 [MCP Events](https://developers.openai.com/plugins/build/mcp-events), so an
 agent such as a ChatGPT task can be woken by something that happens in
 Sequenzy instead of a schedule or a manual prompt. The stdio package does not

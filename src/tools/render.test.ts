@@ -185,6 +185,96 @@ describe("render_email MCP tool", () => {
       undefined
     );
   });
+
+  it("routes inline blocks and presentation overrides to /api/v1/templates/render", async () => {
+    mockApiRequest.mockResolvedValue({
+      ...RENDER_RESULT,
+      entity: { type: "inline", id: null, variantId: null },
+    });
+
+    const blocks = [{ id: "h1", type: "heading", level: 1, content: "Hi" }];
+    const result = await handleToolCall("render_email", {
+      companyId: "comp_1",
+      blocks,
+      subject: "Live now",
+      previewText: "Preview",
+      emailTheme: { colors: { primary: "#111111" } },
+      fontFamily: "Georgia, serif",
+      emailDirection: "rtl",
+      isTransactional: true,
+      variables: { EVENTNAME: "Fest" },
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "POST",
+      "/api/v1/templates/render",
+      {
+        blocks,
+        subject: "Live now",
+        previewText: "Preview",
+        emailTheme: { colors: { primary: "#111111" } },
+        fontFamily: "Georgia, serif",
+        emailDirection: "rtl",
+        isTransactional: true,
+        variables: { EVENTNAME: "Fest" },
+      },
+      "comp_1"
+    );
+  });
+
+  it("routes inline html to /api/v1/templates/render", async () => {
+    mockApiRequest.mockResolvedValue({
+      ...RENDER_RESULT,
+      entity: { type: "inline", id: null, variantId: null },
+    });
+
+    const result = await handleToolCall("render_email", {
+      html: "<p>Hello</p>",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "POST",
+      "/api/v1/templates/render",
+      { html: "<p>Hello</p>" },
+      undefined
+    );
+  });
+
+  it("rejects invalid combinations of inline and saved targets on render_email", async () => {
+    const bothInline = await handleToolCall("render_email", {
+      blocks: [],
+      html: "<p>Hi</p>",
+    });
+    expect(bothInline.isError).toBe(true);
+
+    const mixedTarget = await handleToolCall("render_email", {
+      templateId: "tmpl_1",
+      blocks: [],
+    });
+    expect(mixedTarget.isError).toBe(true);
+
+    const variantOnInline = await handleToolCall("render_email", {
+      blocks: [],
+      variantId: "var_1",
+    });
+    expect(variantOnInline.isError).toBe(true);
+
+    const inlineOptionOnSaved = await handleToolCall("render_email", {
+      templateId: "tmpl_1",
+      subject: "Override",
+    });
+    expect(inlineOptionOnSaved.isError).toBe(true);
+
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
+
+  it("keeps render_email inputSchema free of anyOf", () => {
+    const tool = tools.find((entry) => entry.name === "render_email");
+    expect(tool?.inputSchema.type).toBe("object");
+    expect(JSON.stringify(tool?.inputSchema)).not.toContain("anyOf");
+  });
 });
 
 const CHECK_RESULT = {

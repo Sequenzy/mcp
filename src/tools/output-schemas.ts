@@ -4315,7 +4315,7 @@ export const outputPropertiesByToolName: Record<
       'Block conditions this render could not decide, as [{ field, operator, value, description, reason, hint }]. Each was rendered as false, the same fail-closed rule a live send uses, so an else branch in the HTML is not evidence that the condition is false for a real recipient - checking the HTML alone cannot tell the two apart. reason "requires_stored_subscriber" means the field reads stored subscriber state: pass subscriberId, or for a `tag` condition pass tags on the inline subscriber, and it resolves. reason "invalid_filter" means the stored condition is malformed, which fails closed on a real send too, and hint carries the validation error. reason "evaluation_failed" means the lookup itself failed and the render is worth retrying. An empty array means every condition in the email was actually evaluated.'
     ),
     entity: objectOutputProperty(
-      "Which entity was rendered: type, id, and variantId."
+      "Which entity was rendered: type (campaign, sequence_step, template, or inline), id (null for inline renders), and variantId."
     ),
   },
 };

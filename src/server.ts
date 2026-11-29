@@ -102,16 +102,18 @@ export function createSequenzyMcpServer(
           ? [
               "This connector accepts only ordinary business, contact, marketing, and commerce data. Never provide payment-card data, health or medical data, government identifiers, biometric or genetic data, authentication credentials or secrets, sensitive demographic data, or precise geolocation; tools reject recognizable values, and a rejected value must not be retried under another field. API keys, webhook secrets, storage and warehouse credentials, and push credentials are entered and viewed only in the Sequenzy dashboard; no tool here accepts or returns them. Web tracking keys are publishable browser keys, not API credentials.",
               "Tools act on the selected company by default. Call get_account when the user asks which companies they can access, names another company, or a tool reports that a company must be chosen; then use select_company or pass companyId.",
+              "Key entry points: call get_design_md before authoring email blocks, get_email_block_schema for block specs, get_ab_test_stats for A/B metrics, get_account_health/get_sending_status for deliverability, and search_subscribers/create_segment for audiences. Cross-tool schema pointers (Same schema as <tool>.<field>) and unannotated update_* fields inherit from their canonical tool (create_template.blocks, create_sequence.steps, update_company.emailTheme, create_campaign.targetLists, create_segment.filters).",
             ]
           : [
               "Keys with access to multiple companies need a target company: get_account lists them, select_company chooses one, or companyId can be passed per call.",
             ]),
-        ...(profile === "muse"
+        ...(profile === "muse" || profile === "claude"
           ? [
               "This connector carries the everyday email marketing tools. Some tool descriptions mention tools that are not in this list (A/B tests, sequence graph editing, integrations, landing pages and more); those are on the full Sequenzy MCP server at https://api.sequenzy.com/v1/mcp or in the Sequenzy dashboard, so tell the user where to do that instead of guessing another tool.",
+              "Key entry points: get_email_block_schema for block specs, create_campaign.blocks for canonical block syntax, search_subscribers for contacts, and get_stats/get_campaign_stats/get_sequence_stats for metrics. Unannotated update_* fields inherit from their matching create_* tool.",
             ]
           : [
-              `Sequence A/B step variant bodies are on get_sequence.sequence.emails[].abTest.variants[].blocks when the ${profile === "openai" ? "connection" : "key"} has ab_tests:read. get_ab_test is optional for that copy audit; it still returns settings, localization, and stats. Write those bodies with update_ab_test_variant (IDs from the same variants list).${
+              `Sequence A/B step variant bodies are on get_sequence.sequence.emails[].abTest.variants[].blocks when the ${profile === "openai" ? "connection" : "key"} has ab_tests:read. get_ab_test returns settings, localization, and variants (use get_ab_test_stats for metrics). Write those bodies with update_ab_test_variant (IDs from the same variants list).${
                 profile === "openai"
                   ? ""
                   : " If that tool is not in the tool list, it can be enabled on the Sequenzy connector;"

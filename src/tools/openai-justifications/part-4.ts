@@ -330,11 +330,11 @@ export const OPENAI_JUSTIFICATIONS_PART_4: Readonly<
   },
   render_email: {
     readOnly:
-      "Renders a stored campaign, sequence step or template to HTML with a sample or inline subscriber; the POST only returns HTML and stores nothing.",
+      "Renders a stored campaign, sequence step, template, or caller-supplied blocks/HTML to HTML with a sample or inline subscriber; the POST only returns HTML and stores nothing.",
     destructive:
       "Read-only rendering; content, contacts and sends are untouched.",
     openWorld:
-      "Renders from the company's stored content inside Sequenzy; it sends no email and does not fetch the email's links or images.",
+      "Renders from the company's stored content or caller-supplied blocks inside Sequenzy; it sends no email and does not fetch the email's links or images.",
   },
   check_email: {
     readOnly:

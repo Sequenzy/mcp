@@ -42,7 +42,15 @@ import {
 } from "./openai-profile-rules.js";
 import { appendOpenAiRestrictedDataNotice } from "./openai-profile-schemas.js";
 import { shareOpenAiBlockGuidance } from "./openai-size-rewrites.js";
-import { collapseRepeatedSchemas } from "./schema-collapse.js";
+import {
+  collapseRepeatedSchemas,
+  collapseRepeatedSchemasAcrossTools,
+} from "./schema-collapse.js";
+import {
+  compactToolDescription,
+  compactToolSchema,
+  deduplicateSiblingParamDescriptions,
+} from "./schema-compact.js";
 import { getToolTitle } from "./tool-hints.js";
 
 export {
@@ -89,12 +97,61 @@ export function withOpenAiDefaultArguments(
     : args;
 }
 
+const OPENAI_TOOL_DESC_MAX_CHARS = 145;
+const OPENAI_PARAM_DESC_MAX_CHARS = 85;
+const OPENAI_NESTED_PARAM_DESC_MAX_CHARS = 60;
+
+function compactOpenAiTool(tool: Tool): Tool {
+  const approved = OPENAI_APPROVED_INPUT_PROPERTIES[tool.name];
+  const approvedProperties = approved
+    ? new Set(Object.keys(approved))
+    : undefined;
+  const effects = OPENAI_TOOL_JUSTIFICATIONS[tool.name]?.effects;
+  return {
+    ...tool,
+    ...(tool.description
+      ? {
+          description: compactToolDescription(tool.description, {
+            maxChars: OPENAI_TOOL_DESC_MAX_CHARS,
+            effects,
+            toolName: tool.name,
+          }),
+        }
+      : {}),
+    inputSchema: compactToolSchema(tool.name, tool.inputSchema, {
+      approvedProperties,
+      maxParamChars: OPENAI_PARAM_DESC_MAX_CHARS,
+      maxNestedParamChars: OPENAI_NESTED_PARAM_DESC_MAX_CHARS,
+      deduplicateNotices: true,
+      canonicalBlocksTool: "create_template",
+    }) as Tool["inputSchema"],
+  };
+}
+
 /**
  * Profiles one shared tool for the OpenAI surface, listing split tools in
  * place of their multi-operation source.
  */
 export function withOpenAiToolProfiles(tool: Tool): Tool[] {
-  return withOpenAiToolProfilesWithoutEffects(tool).map(withOpenAiEffects);
+  return withOpenAiToolProfilesWithoutEffects(tool, true)
+    .map(withOpenAiEffects)
+    .map(compactOpenAiTool);
+}
+
+/**
+ * Profiles the full OpenAI catalog with unified cross-tool schema collapse and
+ * sibling-parameter description deduplication so tools/list stays well under
+ * 500 KB while keeping all 420 tools and lossless types/enums.
+ */
+export function getOpenAiTools(tools: readonly Tool[]): Tool[] {
+  const compacted = tools
+    .flatMap((tool) => withOpenAiToolProfilesWithoutEffects(tool, false))
+    .map(withOpenAiEffects)
+    .map(compactOpenAiTool);
+  return collapseRepeatedSchemasAcrossTools(
+    deduplicateSiblingParamDescriptions(compacted),
+    180
+  );
 }
 
 /** Appends the tool's effects sentence, if it has one, to its description. */
@@ -109,8 +166,11 @@ function withOpenAiEffects(tool: Tool): Tool {
   };
 }
 
-function withOpenAiToolProfilesWithoutEffects(tool: Tool): Tool[] {
-  const profiled = withOpenAiToolProfile(tool);
+function withOpenAiToolProfilesWithoutEffects(
+  tool: Tool,
+  collapsePerTool: boolean
+): Tool[] {
+  const profiled = buildOpenAiToolProfile(tool, collapsePerTool);
   if (!profiled) return [];
   const splits = OPENAI_SPLIT_TOOLS[tool.name];
   if (!splits) return [profiled];
@@ -236,6 +296,14 @@ function restrictedDataError(issue: RestrictedIssue): Error {
 }
 
 export function withOpenAiToolProfile(tool: Tool): Tool | null {
+  const profiled = buildOpenAiToolProfile(tool, true);
+  return profiled ? compactOpenAiTool(profiled) : null;
+}
+
+function buildOpenAiToolProfile(
+  tool: Tool,
+  collapsePerTool: boolean
+): Tool | null {
   if (OPENAI_EXCLUDED_TOOL_NAMES.has(tool.name)) return null;
 
   const properties = {
@@ -308,33 +376,33 @@ export function withOpenAiToolProfile(tool: Tool): Tool | null {
   const descriptionOverrides: Readonly<Record<string, string>> = {
     // Gallery emails come from Sequenzy signing up to a brand's public list.
     request_gallery_brand:
-      "Suggest a brand, such as a competitor, for Sequenzy's public email gallery, so its marketing emails can be used as design references. Pass its website or domain. This call only records the suggestion: Sequenzy reviews it and, if the brand is added, signs up to the brand's public mailing list like any reader. Suggesting the same domain again keeps the one request (a new note replaces the old) and returns created false. If the brand is already in the gallery, the request comes back with status available. A company can keep up to 50 requests and cannot suggest its own website. Requires templates:write.",
+      "Suggest a brand domain for Sequenzy's public email gallery as a design reference. Sequenzy reviews suggestions and, if added, signs up to the brand's public mailing list like any reader. Up to 50 requests; cannot suggest your own website.",
     watch_brand:
-      "Follow a brand's marketing emails, such as a competitor's newsletters and promotions, in Sequenzy's public email gallery. Pass its website or domain. Gallery emails are the ones a brand sends to its public mailing list, which Sequenzy signs up to like any reader; no one's private mailbox is read. A brand already in the gallery is followed at once (status available) and its emails can be read with list_watched_brand_emails; any other brand is suggested for the gallery and its emails show up once it is added. New emails arrive a few hours after they are sent. Watching again keeps the one watch (a new note replaces the old) and returns created false. A company can keep up to 50 watches and gallery suggestions together and cannot watch its own website. Requires templates:write.",
+      "Follow a brand domain's marketing emails in Sequenzy's public email gallery. Gallery emails come from the brand's public mailing list; no one's private mailbox is read. Up to 50 watches/suggestions; cannot watch your own website.",
     list_watched_brand_emails:
-      "Read the marketing emails that watched brands sent to their public mailing lists, as collected in Sequenzy's public email gallery, newest first, a page at a time: subject, type, subtype, sentAt, collectedAt, brand, url and a breakdown (analysis, null until analyzed). Pass domain for one brand and since for emails sent at or after a time (for example the start of this week). Emails arrive a few hours after they are sent, so when polling set since about a day before the last check and skip ids already seen. Pass nextCursor back as cursor for older emails. Each url also works as the url of create_template_from_example to remix it. Read-only. Requires templates:read.",
+      "Read marketing emails sent by watched brands to their public mailing lists in Sequenzy's public email gallery, newest first. Filter by domain or since; each returned url works with create_template_from_example.",
     search_subscribers:
-      "Search the company's own contacts by free-text query, tags, list, segment, custom attribute, or opt-out date, for example to check one contact's status or to size an audience. Each contact carries unsubscribedAt, the date the contact opted out; use it rather than updatedAt, which any later tag or attribute write overwrites. Omitting limit returns every match in one call. To page through a large audience instead, pass limit and follow pagination.nextCursor (or pagination.nextOffset) until pagination.hasMore is false. Default searches are newest first; searches with attribute use stable subscriber-ID ascending order. Read-only.",
+      "Search your contacts by query, tags, list, segment, custom attribute, or opt-out date (use unsubscribedAt rather than updatedAt). Omit limit for all matches, or pass limit and follow nextCursor.",
     list_account_members:
-      "List the member contacts of one of your customers' accounts (a B2B organization such as a company, workspace or team, identified by your own externalId), with each member's role: owners first, then admins, then members. These are not the members of your Sequenzy workspace. Read-only.",
+      "List member contacts of a customer's B2B account (by externalId) with roles (owners, admins, members). These are not the members of your Sequenzy workspace.",
     get_account:
-      "Get your own Sequenzy account: the companies (workspaces) you can access, which one is selected, and this connection's permission scopes. This is not your customers' B2B accounts; use list_accounts for those. Other tools use the selected company unless a companyId is passed, and select_company changes the selection. Use it when the user asks which companies they can access, or after a missing-permission error to see what this connection can do.",
+      "Get your Sequenzy account: accessible workspaces, selected company, and connection scopes. This is not your customers' B2B accounts; use list_accounts for those.",
     get_sequence_inbound_webhook:
-      "Read the non-secret mapping, sample payload, setup status, and dashboard URL for a sequence inbound webhook. mappingCheck reports whether the mapping finds an email in the last received payload: email_not_found means webhooks are answered but skipped without creating subscribers. The credential-bearing endpoint URL is omitted here.",
+      "Read non-secret mapping, sample payload, setup status, and dashboard URL for a sequence inbound webhook. The credential-bearing endpoint URL is omitted here.",
     configure_sequence_inbound_webhook:
-      "Create or update the mapping and sample attached to a sequence inbound_webhook trigger. Map paths from the payload the endpoint actually receives, and check mappingCheck in the response. The response omits the endpoint secret and credential-bearing URL; a human can copy it from the returned sequence dashboard URL.",
+      "Create or update the mapping and sample for a sequence inbound_webhook trigger. The response omits the endpoint secret and credential-bearing URL; copy it from the returned dashboard URL.",
     check_email:
-      "Check a saved campaign, sequence email step or template before sending: the email checker rules plus live verification of every link and image (broken pages, dead domains, missing https://, placeholder or staging URLs, broken images). Checking against a stored subscriber ID is unavailable here; omit it or pass a policy-checked inline subscriber. Read-only.",
+      "Check a saved campaign, sequence email step, or template before sending, including live link and image verification. Checking against a stored subscriber ID is unavailable here; omit it or pass a policy-checked inline subscriber.",
     render_email:
-      "Render an email with a sample contact or caller-supplied, policy-checked subscriber and variables. Rendering against a stored subscriber ID is unavailable here because stored custom attributes cannot be inspected before personalization.",
+      "Render an email with a sample contact or policy-checked inline subscriber and variables. Rendering against a stored subscriber ID is unavailable here because stored custom attributes cannot be inspected before personalization.",
     list_integration_capabilities:
-      "Describe what each integration Sequenzy supports, such as Stripe, Shopify or Clerk, provides, whether or not it is connected: category, how it connects, what it syncs, the events it emits and the moment each one fires, the subscriber attributes it writes, supported actions, availability, and caveats. Useful for questions like 'what would connecting Stripe give me?' or whether a provider emits the event a sequence needs. Read-only.",
+      "Describe what each integration Sequenzy supports, such as Stripe, Shopify or Clerk, provides (connection, synced data, events, attributes, actions, and caveats).",
     upsert_products:
-      "Add or update products in your Sequenzy catalog, keyed by your own productId, for products your store or payment provider does not sync automatically. Sequenzy uses the catalog for product emails, recommendations and purchase-triggered sequences; it does not sell products or take payments. Marking a product back in stock can send back-in-stock emails to subscribers waiting for it.",
+      "Add or update products in your Sequenzy catalog by productId for product emails and purchase sequences; Sequenzy does not sell products or take payments. Marking a product back in stock can send back-in-stock emails to waiting subscribers.",
     upload_image_asset:
-      "Upload an image to the selected company's shared media library and return a public hosted URL plus a ready-to-insert Sequenzy image block. When an email needs a new image, call this before create/update campaign, sequence, template, or transactional tools, then place the returned imageBlock in the target blocks array. Provide the image as imageBase64 with a filename. PNG, JPEG, GIF, and WebP are supported up to 10MB. cropHeight with objectFit:'cover' provides a precise centered screenshot crop while displayWidthPercent keeps the image responsive. Anyone with the hosted URL can view the image.",
+      "Upload an image (imageBase64 + filename; PNG, JPEG, GIF, WebP up to 10MB) to the company media library and return a hosted URL plus a ready-to-insert imageBlock. Anyone with the hosted URL can view the image.",
     attach_product_file:
-      "Attach a file, such as a PDF guide, to a product in your catalog by public URL, so the sequence emails Sequenzy sends after someone buys from your own store can include a download link ({{event.download.url}} and {{event.download.name}}). Sequenzy does not sell products or take payments. Replaces any file already attached to the product.",
+      "Attach a file by public URL to a catalog product for post-purchase download links ({{event.download.url}}). Sequenzy does not sell products or take payments. Replaces any existing attached file.",
   };
 
   const description = applyOpenAiTextRewrites(
@@ -345,6 +413,10 @@ export function withOpenAiToolProfile(tool: Tool): Tool | null {
   // Output schemas are optional in MCP and made up a third of this surface's
   // tools/list; results still carry structuredContent without them.
   const { outputSchema: _outputSchema, ...withoutOutputSchema } = tool;
+  const rewrittenSchema = withOpenAiSchemaText(inputSchema) as JsonSchemaObject;
+  const collapsedSchema = collapsePerTool
+    ? collapseRepeatedSchemas(rewrittenSchema, 1000)
+    : rewrittenSchema;
 
   return {
     ...withoutOutputSchema,
@@ -357,9 +429,7 @@ export function withOpenAiToolProfile(tool: Tool): Tool | null {
     ...(description ? { description } : {}),
     inputSchema: shareOpenAiBlockGuidance(
       tool.name,
-      collapseRepeatedSchemas(
-        withOpenAiSchemaText(inputSchema) as JsonSchemaObject
-      ),
+      collapsedSchema,
       openAiBlockGuidance()
     ) as Tool["inputSchema"],
   };

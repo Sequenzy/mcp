@@ -9,6 +9,7 @@ import {
 } from "./descriptions.js";
 import {
   OPENAI_SHARED_BLOCK_GUIDANCE_TOOLS,
+  OPENAI_SIZE_TEXT_REWRITES,
   openAiBlockConditionsHint,
   openAiPollBlockHint,
   openAiVideoBlockHint,
@@ -55,33 +56,68 @@ describe("OpenAI block guidance size", () => {
     expect(openAiBlockConditionsHint).toContain("conditional-group");
   });
 
-  it("keeps full guidance on main authoring tools and points to it elsewhere", () => {
+  it("keeps full guidance on create_template and points to it elsewhere", () => {
     const fullMarker = "Minimal valid core examples";
-    for (const name of [
-      "create_template",
-      "update_template",
-      "create_campaign",
-      "update_campaign",
-      "create_sequence",
-      "update_sequence",
-      "insert_sequence_step",
-      "create_transactional_email",
-      "update_transactional_email",
-    ]) {
-      expect(count(schemaText(openAiTools, name), fullMarker)).toBe(1);
-    }
+    expect(count(schemaText(openAiTools, "create_template"), fullMarker)).toBe(
+      1
+    );
     for (const name of OPENAI_SHARED_BLOCK_GUIDANCE_TOOLS) {
       const text = schemaText(openAiTools, name);
       expect(count(text, fullMarker)).toBe(0);
-      expect(text).toContain(
-        "is the same as for the `blocks` field of create_template"
-      );
+      expect(text).toContain("create_template");
       // Standard MCP still lists the full guidance on the same tool.
-      expect(count(schemaText(standardTools, name), fullMarker)).toBe(1);
+      expect(
+        count(schemaText(standardTools, name), fullMarker)
+      ).toBeGreaterThanOrEqual(1);
     }
-    expect(schemaText(openAiTools, "update_sequence")).toContain(
-      "is the same as for the first `blocks` field in this tool"
-    );
+  });
+
+  it("shortens heavy OpenAI-only prose without changing standard MCP", () => {
+    const openAiSegment = schemaText(openAiTools, "create_segment");
+    const standardSegment = schemaText(standardTools, "create_segment");
+    const openAiFieldDesc = (
+      openAiTools.find((tool) => tool.name === "create_segment")?.inputSchema
+        .properties?.["filters"] as
+        | { items?: { properties?: { field?: { description?: string } } } }
+        | undefined
+    )?.items?.properties?.field?.description;
+    expect(openAiFieldDesc).toBeTruthy();
+    expect(openAiFieldDesc).not.toContain("geofence");
+    expect(standardSegment).toContain("geofence");
+    expect(openAiSegment.length).toBeLessThan(standardSegment.length);
+
+    const openAiNode = schemaText(openAiTools, "update_sequence_node");
+    expect(openAiNode).not.toContain("edit_sequence_graph");
+    expect(openAiNode).toContain("move_sequence_step");
+  });
+
+  it("matches every size rewrite against at least one source string", () => {
+    const strings: string[] = [];
+    const collect = (value: unknown): void => {
+      if (typeof value === "string") {
+        strings.push(value);
+        return;
+      }
+      if (Array.isArray(value)) {
+        for (const item of value) collect(item);
+        return;
+      }
+      if (value !== null && typeof value === "object") {
+        for (const nested of Object.values(value)) collect(nested);
+      }
+    };
+    for (const tool of toolDefinitions) {
+      if (tool.description) strings.push(tool.description);
+      collect(tool.inputSchema);
+    }
+
+    for (const [pattern] of OPENAI_SIZE_TEXT_REWRITES) {
+      const matched = strings.some((text) => {
+        pattern.lastIndex = 0;
+        return pattern.test(text);
+      });
+      expect(matched).toBe(true);
+    }
   });
 
   it("only rewrites description text, never schema structure", () => {
@@ -137,13 +173,11 @@ describe("OpenAI block guidance size", () => {
     expect(shared.properties.b.description).toContain("create_template");
   });
 
-  it("shortens the shared companyId description", () => {
+  it("omits redundant optional companyId descriptions on OpenAI only", () => {
     const companyId = (tools: typeof openAiTools) =>
       tools.find((tool) => tool.name === "get_sync_rules")?.inputSchema
         .properties?.["companyId"];
-    expect(companyId(openAiTools)).toMatchObject({
-      description: "Company ID. Defaults to the selected company.",
-    });
+    expect(companyId(openAiTools)).toEqual({ type: "string" });
     expect(companyId(standardTools)).toMatchObject({
       description:
         "Company ID. If not provided, uses the currently selected company.",

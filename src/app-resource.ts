@@ -31,9 +31,15 @@ export const OPENAI_APP_RESOURCE_DOMAINS = [
 export const OPENAI_APP_WIDGET_DOMAIN = "https://sequenzy.com";
 
 /**
+ * Muse's directory review checks that the declared view origin responds directly
+ * without redirecting; apex `https://sequenzy.com` redirects 308 to `www`.
+ */
+export const MUSE_APP_WIDGET_DOMAIN = "https://www.sequenzy.com";
+
+/**
  * Muse's directory review checks the same view facts ChatGPT does: one HTTPS
  * origin for the view and a description on the resource contents. Claude uses
- * the standard surface, which keeps leaving the origin to the host.
+ * standard and claude surfaces without pinning a custom origin.
  */
 const MUSE_APP_WIDGET_DESCRIPTION =
   "Shows rendered previews of Sequenzy emails and campaigns, and lets you explore a saved sequence's flow of steps.";
@@ -41,7 +47,11 @@ const MUSE_APP_WIDGET_DESCRIPTION =
 export function readAppResource(profile: SequenzyMcpProfile = "standard") {
   const isOpenAi = profile === "openai";
   const isMuse = profile === "muse";
-  const hasWidgetDomain = isOpenAi || isMuse;
+  const widgetDomain = isOpenAi
+    ? OPENAI_APP_WIDGET_DOMAIN
+    : isMuse
+      ? MUSE_APP_WIDGET_DOMAIN
+      : undefined;
   const resourceDomains = isOpenAi ? OPENAI_APP_RESOURCE_DOMAINS : ["https:"];
   return {
     contents: [
@@ -50,12 +60,10 @@ export function readAppResource(profile: SequenzyMcpProfile = "standard") {
         text: appHtml,
         _meta: {
           ui: {
-            ...(hasWidgetDomain ? { domain: OPENAI_APP_WIDGET_DOMAIN } : {}),
+            ...(widgetDomain ? { domain: widgetDomain } : {}),
             csp: { connectDomains: [], resourceDomains },
           },
-          ...(hasWidgetDomain
-            ? { "openai/widgetDomain": OPENAI_APP_WIDGET_DOMAIN }
-            : {}),
+          ...(widgetDomain ? { "openai/widgetDomain": widgetDomain } : {}),
           ...(isMuse
             ? { "openai/widgetDescription": MUSE_APP_WIDGET_DESCRIPTION }
             : {}),

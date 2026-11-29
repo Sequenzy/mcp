@@ -1,6 +1,13 @@
 import type { JsonSchemaObject, Tool } from "../mcp-types.js";
 
-import { collapseRepeatedSchemas } from "./schema-collapse.js";
+import { emailBlockGuidanceHint } from "./descriptions.js";
+import { OPENAI_SIZE_TEXT_REWRITES } from "./openai-size-rewrites.js";
+import { collapseRepeatedSchemasAcrossTools } from "./schema-collapse.js";
+import {
+  compactToolDescription,
+  compactToolSchema,
+  deduplicateSiblingParamDescriptions,
+} from "./schema-compact.js";
 
 /**
  * Meta's Muse connector directory rejects large `tools/list` responses (the
@@ -90,7 +97,84 @@ export const MUSE_TOOL_NAMES = [
 
 const MUSE_TOOL_NAME_SET: ReadonlySet<string> = new Set(MUSE_TOOL_NAMES);
 
-/** Output schema levels kept on the Muse surface; deeper values accept anything. */
+/**
+ * Claude directory profile: the everyday Muse set plus email/sequence preview,
+ * pre-send link/image checks, segment creation, and sending-domain health.
+ */
+export const CLAUDE_TOOL_NAMES = [
+  ...MUSE_TOOL_NAMES,
+  "create_segment",
+  "render_email",
+  "check_email",
+  "preview_sequence",
+  "list_websites",
+  "check_website",
+  "verify_sending_domain",
+  "get_account_health",
+] as const;
+
+const CLAUDE_TOOL_NAME_SET: ReadonlySet<string> = new Set(CLAUDE_TOOL_NAMES);
+
+const COMPACT_SHARED_BLOCK_GUIDANCE_TOOLS: ReadonlySet<string> = new Set([
+  "create_template_from_example",
+  "edit_sequence_emails",
+  "update_campaign",
+  "update_template",
+]);
+
+const COMPACT_SHARED_GUIDANCE_POINTER =
+  " The rest of the block guidance (merge tags, conditions, button colors, polls, images, video, and core examples) is the same as for the `blocks` field of create_campaign; call `get_email_block_schema` for any block type's fields.";
+
+const COMPACT_REPEATED_GUIDANCE_POINTER =
+  " The rest of the block guidance (merge tags, conditions, button colors, polls, images, video, and core examples) is the same as for the first `blocks` field in this tool; call `get_email_block_schema` for any block type's fields.";
+
+let cachedCompactBlockGuidance: string | undefined;
+
+function applyCompactSizeRewrites(text: string): string {
+  return OPENAI_SIZE_TEXT_REWRITES.reduce(
+    (current, [pattern, replacement]) => current.replace(pattern, replacement),
+    text
+  );
+}
+
+function compactBlockGuidance(): string {
+  cachedCompactBlockGuidance ??= applyCompactSizeRewrites(
+    emailBlockGuidanceHint
+  );
+  return cachedCompactBlockGuidance;
+}
+
+function rewriteCompactSchemaText(
+  toolName: string,
+  schema: JsonSchemaObject
+): JsonSchemaObject {
+  const guidance = compactBlockGuidance();
+  let seen = COMPACT_SHARED_BLOCK_GUIDANCE_TOOLS.has(toolName);
+  const pointer = seen
+    ? COMPACT_SHARED_GUIDANCE_POINTER
+    : COMPACT_REPEATED_GUIDANCE_POINTER;
+
+  const visit = (value: unknown): unknown => {
+    if (typeof value === "string") {
+      const shortened = applyCompactSizeRewrites(value);
+      if (!shortened.includes(guidance)) return shortened;
+      if (!seen) {
+        seen = true;
+        return shortened;
+      }
+      return shortened.replace(guidance, () => pointer);
+    }
+    if (Array.isArray(value)) return value.map(visit);
+    if (value === null || typeof value !== "object") return value;
+    return Object.fromEntries(
+      Object.entries(value).map(([key, nested]) => [key, visit(nested)])
+    );
+  };
+
+  return visit(schema) as JsonSchemaObject;
+}
+
+/** Output schema levels kept on the curated surfaces; deeper values accept anything. */
 const MUSE_OUTPUT_SCHEMA_DEPTH = 3;
 
 function isSchemaObject(value: unknown): value is JsonSchemaObject {
@@ -98,10 +182,11 @@ function isSchemaObject(value: unknown): value is JsonSchemaObject {
 }
 
 /**
- * The full output schemas would nearly double the listing, so Muse gets their
- * outline: field names, types, enums and required keys, without descriptions
- * and cut off below MUSE_OUTPUT_SCHEMA_DEPTH. Every cut only loosens the
- * schema, so any result that matches the standard schema still matches.
+ * The full output schemas would nearly double the listing, so curated surfaces
+ * get their outline: field names, types, enums and required keys, without
+ * descriptions and cut off below MUSE_OUTPUT_SCHEMA_DEPTH. Every cut only
+ * loosens the schema, so any result that matches the standard schema still
+ * matches.
  */
 export function outlineOutputSchema(
   schema: JsonSchemaObject,
@@ -126,22 +211,75 @@ export function outlineOutputSchema(
   return outline;
 }
 
+const CURATED_TOOL_DESC_MAX_CHARS = 180;
+const CURATED_PARAM_DESC_MAX_CHARS = 115;
+const CURATED_NESTED_PARAM_DESC_MAX_CHARS = 85;
+
+function buildCompactProfileTools(
+  tools: readonly Tool[],
+  allowedNames: ReadonlySet<string>,
+  options: { markAllWritesDestructive?: boolean } = {}
+): Tool[] {
+  const compacted = tools
+    .filter((tool) => allowedNames.has(tool.name))
+    .map(({ outputSchema, ...tool }) => ({
+      ...tool,
+      ...(tool.description
+        ? {
+            description: compactToolDescription(tool.description, {
+              maxChars: CURATED_TOOL_DESC_MAX_CHARS,
+              toolName: tool.name,
+            }),
+          }
+        : {}),
+      ...(options.markAllWritesDestructive &&
+      tool.annotations &&
+      tool.annotations.readOnlyHint !== true
+        ? {
+            annotations: {
+              ...tool.annotations,
+              destructiveHint: true,
+            },
+          }
+        : {}),
+      inputSchema: compactToolSchema(
+        tool.name,
+        rewriteCompactSchemaText(tool.name, tool.inputSchema),
+        {
+          maxParamChars: CURATED_PARAM_DESC_MAX_CHARS,
+          maxNestedParamChars: CURATED_NESTED_PARAM_DESC_MAX_CHARS,
+          canonicalBlocksTool: "create_campaign",
+        }
+      ) as Tool["inputSchema"],
+      ...(outputSchema
+        ? { outputSchema: outlineOutputSchema(outputSchema, 2) }
+        : {}),
+    }));
+
+  return collapseRepeatedSchemasAcrossTools(
+    deduplicateSiblingParamDescriptions(compacted),
+    180
+  );
+}
+
 /**
  * Same definitions and handlers as the standard surface, filtered to the Muse
- * list. Output schemas are reduced to their outline (see outlineOutputSchema)
- * to keep the listing small; tool results still carry the full
+ * list, with compact input-schema prose and outlined output schemas to keep
+ * `tools/list` well under 200 KB. Tool results still carry the full
  * structuredContent.
  */
 export function getMuseTools(tools: readonly Tool[]): Tool[] {
-  return tools
-    .filter((tool) => MUSE_TOOL_NAME_SET.has(tool.name))
-    .map(({ outputSchema, ...tool }) => ({
-      ...tool,
-      inputSchema: collapseRepeatedSchemas(
-        tool.inputSchema
-      ) as Tool["inputSchema"],
-      ...(outputSchema
-        ? { outputSchema: outlineOutputSchema(outputSchema) }
-        : {}),
-    }));
+  return buildCompactProfileTools(tools, MUSE_TOOL_NAME_SET);
+}
+
+/**
+ * Curated directory profile for the Claude Connectors Directory: keeps
+ * `tools/list` small (budget in muse-profile.test.ts) with everyday
+ * marketing, preview and deliverability tools, and marks every non-read-only write tool with
+ * `destructiveHint: true` to match Anthropic's connector review checklist.
+ */
+export function getClaudeTools(tools: readonly Tool[]): Tool[] {
+  return buildCompactProfileTools(tools, CLAUDE_TOOL_NAME_SET, {
+    markAllWritesDestructive: true,
+  });
 }

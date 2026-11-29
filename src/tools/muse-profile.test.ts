@@ -1,13 +1,16 @@
 import { describe, expect, it } from "bun:test";
 
-import { MUSE_TOOL_NAMES, outlineOutputSchema } from "./muse-profile.js";
+import {
+  CLAUDE_TOOL_NAMES,
+  MUSE_TOOL_NAMES,
+  outlineOutputSchema,
+} from "./muse-profile.js";
 import { getToolsForProfile } from "./profiles.js";
 
 import { handleToolCall, tools } from "./index.js";
 
-// Muse rejected the ~1.6 MB standard listing as too large and publishes no
-// limit; ~171 KB was accepted before output schema outlines were added.
-const MUSE_LIST_BYTE_BUDGET = 250_000;
+// Muse rejected the ~1.6 MB standard listing; keep its compacted surface lean.
+const CURATED_LIST_BYTE_BUDGET = 130_000;
 
 describe("Muse MCP profile", () => {
   const museTools = getToolsForProfile(tools, "muse");
@@ -24,9 +27,9 @@ describe("Muse MCP profile", () => {
   });
 
   it("keeps tools/list under the byte budget", () => {
-    expect(JSON.stringify({ tools: museTools }).length).toBeLessThan(
-      MUSE_LIST_BYTE_BUDGET
-    );
+    expect(
+      new TextEncoder().encode(JSON.stringify({ tools: museTools })).length
+    ).toBeLessThan(CURATED_LIST_BYTE_BUDGET);
   });
 
   it("outlines output schemas and keeps input schemas and annotations", () => {
@@ -42,7 +45,12 @@ describe("Muse MCP profile", () => {
     const museCampaign = museTools.find(
       (tool) => tool.name === "create_campaign"
     );
-    expect(museCampaign?.description).toBe(standardCampaign?.description);
+    expect(museCampaign?.description).toStartWith(
+      "Create a draft email campaign"
+    );
+    expect(museCampaign?.description?.length ?? 0).toBeLessThan(
+      standardCampaign?.description?.length ?? 0
+    );
     expect(Object.keys(museCampaign?.outputSchema?.properties ?? {})).toEqual(
       Object.keys(standardCampaign?.outputSchema?.properties ?? {})
     );
@@ -103,6 +111,58 @@ describe("Muse MCP profile", () => {
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result.content)).toContain(
       "Tool is not available on this MCP surface: update_sequence"
+    );
+  });
+});
+
+const CLAUDE_LIST_BYTE_BUDGET = 145_000;
+
+describe("Claude MCP profile", () => {
+  const claudeTools = getToolsForProfile(tools, "claude");
+
+  it("lists every named tool from the standard surface, once", () => {
+    const standardNames = new Set(tools.map((tool) => tool.name));
+    expect(
+      CLAUDE_TOOL_NAMES.filter((name) => !standardNames.has(name))
+    ).toEqual([]);
+    expect(new Set(CLAUDE_TOOL_NAMES).size).toBe(CLAUDE_TOOL_NAMES.length);
+    expect(claudeTools.map((tool) => tool.name).sort()).toEqual(
+      [...CLAUDE_TOOL_NAMES].sort()
+    );
+  });
+
+  it("keeps tools/list under the byte budget", () => {
+    expect(
+      new TextEncoder().encode(JSON.stringify({ tools: claudeTools })).length
+    ).toBeLessThan(CLAUDE_LIST_BYTE_BUDGET);
+  });
+
+  it("marks every non-read-only write tool destructive per Anthropic's checklist", () => {
+    for (const tool of claudeTools) {
+      expect(tool.outputSchema?.type).toBe("object");
+      expect(JSON.stringify(tool.outputSchema)).not.toContain('"description"');
+      if (tool.annotations?.readOnlyHint !== true) {
+        expect(tool.annotations?.destructiveHint).toBe(true);
+      }
+    }
+    const createCampaign = claudeTools.find(
+      (tool) => tool.name === "create_campaign"
+    );
+    expect(createCampaign?.annotations?.destructiveHint).toBe(true);
+    const getStats = claudeTools.find((tool) => tool.name === "get_stats");
+    expect(getStats?.annotations?.readOnlyHint).toBe(true);
+    expect(getStats?.annotations?.destructiveHint).toBe(false);
+  });
+
+  it("refuses tools that are not on the Claude surface", async () => {
+    const result = await handleToolCall(
+      "create_api_key",
+      { name: "claude" },
+      { profile: "claude" }
+    );
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain(
+      "Tool is not available on this MCP surface: create_api_key"
     );
   });
 });

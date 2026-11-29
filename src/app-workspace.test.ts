@@ -211,7 +211,7 @@ describe("open_sequenzy", () => {
       readOnlyHint: true,
       destructiveHint: false,
     });
-    for (const profile of ["openai", "muse"] as const)
+    for (const profile of ["openai", "muse", "claude"] as const)
       expect(
         getToolsForProfile(tools, profile).some(
           (item) => item.name === "open_sequenzy"

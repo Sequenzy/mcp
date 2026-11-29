@@ -36,7 +36,7 @@ function findSchemaKeyword(value: unknown, keyword: string): boolean {
 }
 
 describe("OpenAI tools/list size", () => {
-  it("omits output schemas and stays under 1 MB", () => {
+  it("omits output schemas and stays comfortably under 1 MB", () => {
     const tools = openAiTools();
     expect(tools.filter((tool) => tool.outputSchema)).toEqual([]);
     expect(
@@ -45,14 +45,15 @@ describe("OpenAI tools/list size", () => {
         .some((tool) => tool.outputSchema)
     ).toBe(true);
     // OpenAI's hard limit is 1 MB. Measure what tools/list actually serves:
-    // split tools, effects sentences and UTF-8 bytes included.
+    // split tools, effects sentences and UTF-8 bytes included, and keep
+    // headroom so normal feature additions do not hit the cliff.
     const listed = getToolsForProfile(
       toolDefinitions.map(withToolOutputSchema).map(withRequiredToolHints),
       "openai"
     );
     expect(
       new TextEncoder().encode(JSON.stringify({ tools: listed })).length
-    ).toBeLessThan(1_000_000);
+    ).toBeLessThan(495_000);
     const updateSequence = tools.find(
       (tool) => tool.name === "update_sequence"
     );
@@ -66,8 +67,12 @@ describe("OpenAI tools/list size", () => {
       type: "object",
       properties: { text: { type: "string", description: "x".repeat(5000) } },
     };
+    const medium = {
+      type: "object",
+      properties: { text: { type: "string", description: "y".repeat(1200) } },
+    };
     const small = { type: "string", description: "short" };
-    const collapsed = collapseRepeatedSchemas({
+    const input = {
       type: "object",
       properties: {
         first: { ...big, description: "First copy." },
@@ -75,10 +80,13 @@ describe("OpenAI tools/list size", () => {
           type: "array",
           items: { ...big, description: "Second copy." },
         },
+        mediumFirst: { ...medium, description: "First medium." },
+        mediumSecond: { ...medium, description: "Second medium." },
         a: small,
         b: small,
       },
-    });
+    };
+    const collapsed = collapseRepeatedSchemas(input);
 
     expect(collapsed.properties?.["first"]).toEqual({
       ...big,
@@ -91,7 +99,29 @@ describe("OpenAI tools/list size", () => {
         description: "Second copy. Same schema as `first` in this tool.",
       },
     });
+    expect(collapsed.properties?.["mediumSecond"]).toEqual({
+      ...medium,
+      description: "Second medium.",
+    });
     expect(collapsed.properties?.["b"]).toEqual(small);
+
+    const tighter = collapseRepeatedSchemas(input, 1000);
+    expect(tighter.properties?.["mediumSecond"]).toEqual({
+      type: "object",
+      description: "Second medium. Same schema as `mediumFirst` in this tool.",
+    });
+  });
+
+  it("memoizes profiled tool lists per input array and profile", () => {
+    const first = getToolsForProfile(toolDefinitions, "openai");
+    const second = getToolsForProfile(toolDefinitions, "openai");
+    const muse = getToolsForProfile(toolDefinitions, "muse");
+    const freshInput = getToolsForProfile([...toolDefinitions], "openai");
+
+    expect(second).toBe(first);
+    expect(muse).not.toBe(first);
+    expect(freshInput).not.toBe(first);
+    expect(freshInput.length).toBe(first.length);
   });
 });
 
@@ -195,12 +225,20 @@ describe("OpenAI MCP profile", () => {
     expect(openAiCampaign?.inputSchema.description ?? "").not.toContain(
       OPENAI_RESTRICTED_DATA_NOTICE
     );
+    // First protected input field carries the full notice; subsequent protected
+    // fields on the same tool name that field instead of repeating 300 bytes.
+    expect(
+      (
+        openAiSubscriber?.inputSchema.properties?.attributes as
+          { description?: string } | undefined
+      )?.description
+    ).toContain(OPENAI_RESTRICTED_DATA_NOTICE);
     expect(
       (
         openAiSubscriber?.inputSchema.properties?.customAttributes as
           { description?: string } | undefined
       )?.description
-    ).toContain(OPENAI_RESTRICTED_DATA_NOTICE);
+    ).toContain("Same data restrictions as `attributes`.");
   });
 
   it("scans protected data fields but leaves campaign copy alone", () => {
