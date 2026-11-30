@@ -121,6 +121,69 @@ export const OPENAI_APPROVED_INPUT_PROPERTIES: Readonly<
         "Enrollment statuses to include. Defaults to active and waiting, which is every contact still moving through the sequence.",
     },
   },
+  create_sequence: {
+    trigger: {
+      type: "string",
+      enum: [
+        "contact_added",
+        "tag_added",
+        "segment_entered",
+        "segment_exited",
+        "event_received",
+        "inbound_webhook",
+        "inactivity",
+        "frequency",
+        "manual",
+      ],
+      description:
+        "Trigger type (default contact_added): contact_added, tag_added, segment_entered, segment_exited, event_received, inbound_webhook, inactivity, frequency, or manual (use with keyDates/waitUntilKeyDate + enroll_sequence_audience). For lifecycle states (customer, trial, past-due, cancelled, churned, refunded, visited-payment-page) prefer tag_added (check get_sync_rules first); keep event_received when emails need occurrence data like {{event.hostedInvoiceUrl}}.",
+    },
+  },
+  update_sequence: {
+    trigger: {
+      type: "string",
+      enum: [
+        "contact_added",
+        "tag_added",
+        "segment_entered",
+        "segment_exited",
+        "event_received",
+        "inbound_webhook",
+        "inactivity",
+        "frequency",
+        "manual",
+      ],
+      description:
+        "Atomically replace the existing dashboard trigger. Include the fields required by the new trigger type.",
+    },
+  },
+};
+
+/**
+ * Top-level input properties omitted on the OpenAI-reviewed surface because
+ * OpenAI holds published tools for further review when new parameters or
+ * marketing-consent flags are added after plugin approval. Standard MCP,
+ * Claude, Muse, CLI and API keep them.
+ */
+export const OPENAI_EXCLUDED_INPUT_PROPERTIES: Readonly<
+  Record<string, ReadonlySet<string>>
+> = {
+  create_sequence: new Set([
+    "sendToNotSubscribed",
+    "fieldName",
+    "fieldOperator",
+    "fieldValue",
+    "fieldValues",
+    "fieldFromValue",
+  ]),
+  update_sequence: new Set([
+    "sendToNotSubscribed",
+    "fieldName",
+    "fieldOperator",
+    "fieldValue",
+    "fieldValues",
+    "fieldFromValue",
+  ]),
 };
 
 /**
@@ -616,6 +679,7 @@ export const DATA_BEARING_FIELDS: ReadonlySet<string> = new Set([
   "customAttributes",
   "customIntegration",
   "events",
+  "fieldFromValue",
   "fieldMapping",
   "fieldValue",
   "fieldValues",

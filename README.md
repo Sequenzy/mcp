@@ -166,13 +166,16 @@ same validation and behavior: `move_sequence_step` (`move_node`),
 `duplicate_sequence_step` (`duplicate_node`), `delete_sequence_step`
 (`delete_node`) and `replace_sequence_paths` (`replace_edges`).
 
-OpenAI reviews again any published tool whose definition changes, so two
-filters keep their approved definitions there until the next plugin
+OpenAI reviews again any published tool whose definition changes, so a few
+fields keep their approved definitions there until the next plugin
 submission: `list_email_sends` describes `bounceType` as Permanent or
-Transient (Soft and Blocked are still accepted), and
+Transient (Soft and Blocked are still accepted),
 `list_sequence_enrollments` offers the active, waiting, completed, failed and
-cancelled statuses and defaults to active and waiting, so paused enrollments
-are not listed there.
+cancelled statuses and defaults to active and waiting (so paused enrollments
+are not listed there), and `create_sequence` / `update_sequence` keep their
+approved 9-value `trigger` list without `sendToNotSubscribed` or the
+`field_changed` trigger parameters (`fieldName`, `fieldOperator`,
+`fieldValue`, `fieldValues`, `fieldFromValue`).
 
 The preview widget on this surface lists the image origins it may load
 (`https://images.sequenzy.com` and the Pexels and Unsplash image hosts), so

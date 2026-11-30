@@ -68,6 +68,67 @@ describe("OpenAI-approved tool definitions", () => {
       )
     ).toContain("paused");
   });
+
+  it("keeps create_sequence and update_sequence on their approved OpenAI fields", () => {
+    const heldFields = [
+      "sendToNotSubscribed",
+      "fieldName",
+      "fieldOperator",
+      "fieldValue",
+      "fieldValues",
+      "fieldFromValue",
+    ];
+    for (const toolName of ["create_sequence", "update_sequence"] as const) {
+      const openAiTrigger = inputProperty("openai", toolName, "trigger") as {
+        enum?: string[];
+        description?: string;
+      };
+      const standardTrigger = inputProperty(
+        "standard",
+        toolName,
+        "trigger"
+      ) as {
+        enum?: string[];
+      };
+
+      expect(openAiTrigger.enum).not.toContain("field_changed");
+      expect(standardTrigger.enum).toContain("field_changed");
+      expect(openAiTrigger.description).toContain(
+        "Use only ordinary business, contact, marketing, and commerce data."
+      );
+
+      for (const field of heldFields) {
+        expect(inputProperty("openai", toolName, field)).toBeUndefined();
+        expect(inputProperty("standard", toolName, field)).toBeDefined();
+      }
+
+      // Approved trigger keeps the full notice and subsequent data-bearing
+      // fields continue deduplicating against `trigger`.
+      const openAiTool = getToolsForProfile(tools, "openai").find(
+        (candidate) => candidate.name === toolName
+      );
+      const serialized = JSON.stringify(openAiTool?.inputSchema);
+      const fullNoticeCount =
+        serialized.split(
+          "Use only ordinary business, contact, marketing, and commerce data."
+        ).length - 1;
+      expect(fullNoticeCount).toBe(1);
+    }
+  });
+
+  it("scans fieldFromValue as data-bearing on the OpenAI surface", async () => {
+    const result = await handleToolCall(
+      "create_sequence",
+      {
+        name: "Bad",
+        trigger: "contact_added",
+        fieldFromValue: "Diagnosis: Type 2 diabetes",
+      },
+      { profile: "openai" }
+    );
+    expect(result.isError).toBe(true);
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
 });
 
 describe("OpenAI default arguments", () => {

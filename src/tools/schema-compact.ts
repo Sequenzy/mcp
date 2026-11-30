@@ -523,6 +523,14 @@ export function compactToolSchema(
     }
     if (!isSchemaObject(node)) return node;
     if (depth === 1 && key && options.approvedProperties?.has(key)) {
+      if (
+        options.deduplicateNotices &&
+        !firstProtectedField &&
+        typeof node.description === "string" &&
+        node.description.includes(OPENAI_RESTRICTED_DATA_NOTICE)
+      ) {
+        firstProtectedField = key;
+      }
       return node;
     }
 

@@ -20,6 +20,7 @@ import {
   ATTRIBUTE_PATH_LIST_FIELDS,
   OPENAI_APPROVED_INPUT_PROPERTIES,
   OPENAI_DEFAULT_ARGUMENTS,
+  OPENAI_EXCLUDED_INPUT_PROPERTIES,
   DATA_BEARING_FIELDS,
   DATA_BEARING_FIELDS_BY_TOOL,
   FREE_FORM_FIELDS,
@@ -310,6 +311,10 @@ function buildOpenAiToolProfile(
     ...tool.inputSchema.properties,
     ...OPENAI_APPROVED_INPUT_PROPERTIES[tool.name],
   };
+  const excludedProperties = OPENAI_EXCLUDED_INPUT_PROPERTIES[tool.name];
+  if (excludedProperties) {
+    for (const name of excludedProperties) delete properties[name];
+  }
   if (tool.name === "attach_product_file") {
     // Local uploads only work with the stdio package, not a remote connector.
     delete properties.filePath;
