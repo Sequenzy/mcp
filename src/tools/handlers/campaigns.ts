@@ -1287,6 +1287,27 @@ export async function handleCampaignTools(
       break;
     }
 
+    case "save_campaign_audience_as_segment": {
+      const companyId = args.companyId as string | undefined;
+      const campaignId = requiredString(
+        "save_campaign_audience_as_segment",
+        args,
+        "campaignId"
+      );
+      const body: Record<string, unknown> = {};
+      if (typeof args.name === "string") body.name = args.name;
+      if (typeof args.description === "string") {
+        body.description = args.description;
+      }
+      result = await apiRequest(
+        "POST",
+        `/api/v1/campaigns/${encodeURIComponent(campaignId)}/save-segment`,
+        Object.keys(body).length > 0 ? body : undefined,
+        companyId
+      );
+      break;
+    }
+
     case "share_campaign": {
       const companyId = args.companyId as string | undefined;
       const campaignId = requiredString("share_campaign", args, "campaignId");

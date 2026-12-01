@@ -2114,6 +2114,19 @@ export const outputPropertiesByToolName: Record<
   unschedule_campaign: {
     campaign: resourceOutputProperty("draft campaign"),
   },
+  save_campaign_audience_as_segment: {
+    campaignId: stringOutputProperty("Campaign ID whose audience was saved."),
+    segment: resourceOutputProperty("saved segment"),
+    omitsManualAdjustments: booleanOutputProperty(
+      "True when the campaign had manual contact additions or removals that were not carried into the segment."
+    ),
+    includesOpenerExclusions: booleanOutputProperty(
+      "True when resend non-opener exclusions were converted into segment conditions."
+    ),
+    warnings: arrayOutputProperty(
+      "Optional attribute or filter warnings for the created segment."
+    ),
+  },
   share_campaign: {
     shareUrl: stringOutputProperty(
       "Public anonymized view-in-browser URL for the campaign."

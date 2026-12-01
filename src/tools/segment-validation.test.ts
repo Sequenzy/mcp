@@ -184,3 +184,64 @@ describe("phone segment filter validation", () => {
     ).not.toBeNull();
   });
 });
+
+describe("event property segment filter validation", () => {
+  it("accepts valid propertyFilters on event filters", () => {
+    expect(
+      getSegmentFilterValidationError({
+        field: "event",
+        operator: "is_not",
+        value: "product.market_traded:all",
+        propertyFilters: [
+          {
+            path: "rawData.market_id",
+            operator: "equals",
+            value: "olivia_dec12",
+          },
+          { path: "rawData.amount", operator: "greater_than", value: 10 },
+          { path: "rawData.side", operator: "one_of", value: ["si", "no"] },
+          { path: "rawData.$browser", operator: "exists" },
+        ],
+      })
+    ).toBeNull();
+  });
+
+  it("rejects propertyFilters on non-event fields or with invalid shapes", () => {
+    expect(
+      getSegmentFilterValidationError({
+        field: "tag",
+        operator: "contains",
+        value: "vip",
+        propertyFilters: [
+          {
+            path: "rawData.market_id",
+            operator: "equals",
+            value: "olivia_dec12",
+          },
+        ],
+      })
+    ).toContain("only supported for event filters");
+
+    expect(
+      getSegmentFilterValidationError({
+        field: "event",
+        operator: "is",
+        value: "market_traded:30d",
+        propertyFilters: [
+          { path: "rawData.amount", operator: "greater_than", value: "nope" },
+        ],
+      })
+    ).toContain("finite number");
+
+    expect(
+      getSegmentFilterValidationError({
+        field: "event",
+        operator: "is",
+        value: "market_traded:30d",
+        propertyFilters: [
+          { path: "bad path!", operator: "equals", value: "x" },
+        ],
+      })
+    ).toContain("dot-separated property path");
+  });
+});

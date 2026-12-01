@@ -297,9 +297,9 @@ describe("MCP tool profiles", () => {
     // about 5 KB, emailTheme.backgroundImage on the shared theme patch schema,
     // about 1 KB, and sequence-membership conditions on sequence editing tools,
     // about 2 KB, and field_changed trigger fields on create_sequence and
-    // update_sequence, about 3 KB, and submitTokenMode on the form and popup
-    // write tools, about 2 KB).
-    expect(JSON.stringify({ tools: standard }).length).toBeLessThan(1_805_000);
+    // update_sequence, about 3 KB, submitTokenMode on the form and popup write
+    // tools, about 2 KB, and save_campaign_audience_as_segment, about 2 KB).
+    expect(JSON.stringify({ tools: standard }).length).toBeLessThan(1_810_000);
   });
 
   it("renames only on the OpenAI profile and keeps standard names", () => {
@@ -13724,6 +13724,41 @@ describe("campaign lifecycle tools", () => {
       id: "camp_123",
       status: "draft",
     });
+  });
+
+  it("saves a campaign audience as a segment through save_campaign_audience_as_segment", async () => {
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      campaignId: "camp_123",
+      segment: {
+        id: "seg_456",
+        name: "Launch cohort",
+        filters: [
+          { id: "f1", field: "attribute", operator: "is", value: "plan:pro" },
+        ],
+        filterJoinOperator: "and",
+        format: "v1",
+      },
+      omitsManualAdjustments: false,
+      includesOpenerExclusions: false,
+    });
+
+    const result = await handleToolCall("save_campaign_audience_as_segment", {
+      companyId: "comp_123",
+      campaignId: "camp_123",
+      name: "Launch cohort",
+      description: "Active pro users",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "POST",
+      "/api/v1/campaigns/camp_123/save-segment",
+      { name: "Launch cohort", description: "Active pro users" },
+      "comp_123"
+    );
+    expect(result.structuredContent?.["campaignId"]).toBe("camp_123");
+    expect(result.structuredContent?.["omitsManualAdjustments"]).toBe(false);
   });
 
   it("calls the campaign share-link API and returns the public URL", async () => {

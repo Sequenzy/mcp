@@ -92,6 +92,14 @@ export const OPENAI_JUSTIFICATIONS_PART_4: Readonly<
     openWorld:
       "Counts the company's own subscribers inside Sequenzy; no email is sent and no outside service is contacted.",
   },
+  save_campaign_audience_as_segment: {
+    readOnly:
+      "Creates a new saved segment in the workspace from the campaign's audience rules via POST /api/v1/campaigns/:id/save-segment.",
+    destructive:
+      "Additive only: creates a new segment record (failing with 409 if the name already exists) and never modifies the campaign or existing segments.",
+    openWorld:
+      "Writes only a segment definition inside Sequenzy; no emails are sent and no external services are contacted.",
+  },
   share_campaign: {
     readOnly:
       "Writes a share token onto the campaign the first time it is called, creating a public view-in-browser URL; a repeat call returns the existing link.",

@@ -137,6 +137,35 @@ export const segmentFilterItemSchema = {
       type: "string",
       description: `Filter value. For custom attribute empty checks, use \`attributeName:\` such as \`last_logged_in:\`. Array-of-object attributes use wildcard paths such as \`history_events[].eventvenue_id:2103\`; AND-ing two such positive filters on the same \`foo[]\` prefix matches one shared element (negative filters like is_not/not_contains/is_empty stay independent). Event examples: \`saas.purchase:30d\`, \`saas.purchase:all\`, or \`saas.purchase:5:30d\` for thresholds. Segment values are segment IDs. Stripe product examples: \`prod_123\` for bought/didn't buy/current/trialing, \`prod_123:3\` for payment thresholds, \`prod_123:is_canceled\` for products set to cancel, \`prod_123:cancels_at:2026-05-26\`, \`prod_123:end_at:2026-05-26\`, or \`prod_123:start_at:7 days ago\` for product-scoped dates. Engagement examples: \`24h\`, \`7d\`, \`30d\`, \`90d\`, \`180d\`, \`all\` for rolling time windows (whole hours from \`1h\` to \`8760h\` are accepted for windows under a few days), \`campaign:<campaign_id>\` to scope to a specific sent campaign (use \`list_campaigns\` to find IDs), \`marketing:7d\` / \`transactional:30d\` to scope by email type (marketing includes marketing-policy campaign, automation, and Send API traffic; policy scopes require a send-time policy snapshot, so ambiguous older events remain unscoped; email-type values work with is/is_not and the emailBounced subtype operators, e.g. emailSent is_not \`marketing:7d\` = no captured marketing email in the last 7 days), or \`count:timeRange\` like \`10:30d\` / \`2:24h\` / \`10:all\` with at_least/less_than_count operators (e.g. emailClicked at_least \`10:all\` = clicked 10 or more times ever). ${pollRespondentFilterHint}`,
     },
+    propertyFilters: {
+      type: "array",
+      description:
+        "Optional event-property filters when field is `event` (up to 10, ANDed on the same event row), e.g. [{ path: 'plan', operator: 'equals', value: 'pro' }].",
+      items: {
+        type: "object",
+        properties: {
+          path: { type: "string" },
+          operator: {
+            type: "string",
+            enum: [
+              "exists",
+              "not_exists",
+              "equals",
+              "not_equals",
+              "one_of",
+              "contains",
+              "greater_than",
+              "less_than",
+            ],
+          },
+          value: {
+            description: "Scalar comparison value, or an array for one_of.",
+          },
+        },
+        required: ["path", "operator"],
+        additionalProperties: false,
+      },
+    },
   },
   required: ["field", "operator", "value"],
   additionalProperties: false,
@@ -645,6 +674,110 @@ export function getSegmentPollResponseValueValidationError(
   return `Poll response filter match is invalid. ${pollRespondentFilterHint}`;
 }
 
+const SEGMENT_EVENT_PROPERTY_OPERATORS = new Set([
+  "exists",
+  "not_exists",
+  "equals",
+  "not_equals",
+  "one_of",
+  "contains",
+  "greater_than",
+  "less_than",
+]);
+const SEGMENT_EVENT_PROPERTY_PATH_SEGMENT_RE = /^[A-Za-z0-9_$-]+(?:\[\])?$/;
+
+function getSegmentEventPropertyFiltersValidationError(
+  propertyFilters: unknown
+): string | null {
+  if (propertyFilters === undefined) {
+    return null;
+  }
+  if (!Array.isArray(propertyFilters)) {
+    return "propertyFilters must be an array.";
+  }
+  if (propertyFilters.length > 10) {
+    return "propertyFilters supports at most 10 filters.";
+  }
+
+  for (let index = 0; index < propertyFilters.length; index++) {
+    const entry = propertyFilters[index];
+    if (!isRecord(entry)) {
+      return `propertyFilters[${index}] must be an object.`;
+    }
+    const rawPath =
+      typeof entry.path === "string"
+        ? entry.path
+            .trim()
+            .replace(/^\$\./, "")
+            .replace(/^\$/, "")
+            .replace(/^event\./, "")
+            .replace(/^properties\./, "")
+            .trim()
+        : "";
+    const segments = rawPath.split(".").filter(Boolean);
+    if (
+      segments.length === 0 ||
+      segments.length > 8 ||
+      !segments.every((segment) =>
+        SEGMENT_EVENT_PROPERTY_PATH_SEGMENT_RE.test(segment)
+      )
+    ) {
+      return `propertyFilters[${index}].path must be a dot-separated property path (up to 8 levels deep).`;
+    }
+
+    const propOperator = entry.operator;
+    if (
+      typeof propOperator !== "string" ||
+      !SEGMENT_EVENT_PROPERTY_OPERATORS.has(propOperator)
+    ) {
+      return `propertyFilters[${index}].operator must be one of: ${[...SEGMENT_EVENT_PROPERTY_OPERATORS].join(", ")}.`;
+    }
+
+    const propValue = entry.value;
+    if (propOperator === "exists" || propOperator === "not_exists") {
+      continue;
+    }
+    if (propValue === undefined) {
+      return `propertyFilters[${index}].value is required for the '${propOperator}' operator.`;
+    }
+
+    if (propOperator === "one_of") {
+      if (
+        !Array.isArray(propValue) ||
+        propValue.length === 0 ||
+        propValue.length > 50 ||
+        !propValue.every(
+          (item) =>
+            (typeof item === "string" && item.trim() !== "") ||
+            (typeof item === "number" && Number.isFinite(item))
+        )
+      ) {
+        return `propertyFilters[${index}].value must be a non-empty array of up to 50 strings or numbers for the 'one_of' operator.`;
+      }
+      continue;
+    }
+
+    if (
+      typeof propValue !== "string" &&
+      typeof propValue !== "number" &&
+      typeof propValue !== "boolean"
+    ) {
+      return `propertyFilters[${index}].value must be a string, number, or boolean for the '${propOperator}' operator.`;
+    }
+
+    if (
+      (propOperator === "greater_than" || propOperator === "less_than") &&
+      (typeof propValue === "boolean" ||
+        (typeof propValue === "string" && propValue.trim() === "") ||
+        !Number.isFinite(Number(propValue)))
+    ) {
+      return `propertyFilters[${index}].value must be a finite number for the '${propOperator}' operator.`;
+    }
+  }
+
+  return null;
+}
+
 export function getSegmentFilterValidationError(
   filter: unknown
 ): string | null {
@@ -696,6 +829,23 @@ export function getSegmentFilterValidationError(
       !hasSegmentAttributeValue(value)
     ) {
       return 'Attribute filters must include a value after "attributeName:".';
+    }
+  }
+
+  if (record.propertyFilters !== undefined) {
+    if (field !== "event") {
+      if (
+        !Array.isArray(record.propertyFilters) ||
+        record.propertyFilters.length > 0
+      ) {
+        return "propertyFilters is only supported for event filters.";
+      }
+    } else {
+      const propertyFiltersError =
+        getSegmentEventPropertyFiltersValidationError(record.propertyFilters);
+      if (propertyFiltersError) {
+        return propertyFiltersError;
+      }
     }
   }
 

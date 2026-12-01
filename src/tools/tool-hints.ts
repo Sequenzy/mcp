@@ -363,6 +363,7 @@ export const MUTATING_TOOL_NAMES = new Set([
   "delete_ab_test",
   "create_campaign",
   "create_campaign_for_audience",
+  "save_campaign_audience_as_segment",
   "update_campaign",
   "schedule_campaign",
   "send_test_email",
@@ -818,6 +819,7 @@ export const ADDITIVE_TOOL_NAMES = new Set([
   "duplicate_email_component",
   "create_campaign",
   "create_campaign_for_audience",
+  "save_campaign_audience_as_segment",
   // Creates a draft campaign; nothing is sent until it is scheduled.
   "resend_campaign_to_non_openers",
   "duplicate_campaign",

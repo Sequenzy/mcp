@@ -1,6 +1,6 @@
 {
   "name": "@sequenzy/mcp",
-  "version": "0.0.272",
+  "version": "0.0.273",
   "mcpName": "io.github.Sequenzy/mcp",
   "description": "Sequenzy MCP server for the AI-native email marketing tool",
   "type": "module",

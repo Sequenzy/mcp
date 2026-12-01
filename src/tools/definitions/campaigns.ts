@@ -197,6 +197,36 @@ export const campaignToolDefinitions: Tool[] = [
     },
   },
   {
+    name: "save_campaign_audience_as_segment",
+    description:
+      "Save a campaign's non-trivial audience rules as a reusable dynamic segment. Preserves custom filters, multi-list/multi-segment combinations, invertible include/exclude rules, and resend non-opener exclusions. Refuses trivial audiences (all active subscribers, a single list, or a single existing segment) and exclusions whose operators cannot be inverted losslessly. Manual contact additions and removals are not carried into the segment. Requires campaigns:read and segments:write.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description:
+            "Company ID. If not provided, uses the currently selected company.",
+        },
+        campaignId: {
+          type: "string",
+          description: "Campaign ID whose audience rules to save as a segment.",
+        },
+        name: {
+          type: "string",
+          description:
+            "Optional name for the new segment (unique per company). Defaults to '<campaign name> audience' when the campaign has a title.",
+        },
+        description: {
+          type: "string",
+          description: "Optional description for the saved segment.",
+        },
+      },
+      required: ["campaignId"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "share_campaign",
     description:
       "Create (or fetch) the campaign's public view-in-browser link. The hosted page renders an anonymized copy - sample contact, inert unsubscribe link, no open/click tracking - so the URL is safe to forward to anyone, unlike a recipient's personal browser copy. Idempotent: if a link is already active, the same URL is returned with created=false rather than rotating it, so previously shared copies keep working. get_campaign reports the current link as shareUrl (null when none). Revoke with unshare_campaign. Email campaigns only - SMS campaigns have no browser view.",
