@@ -6,6 +6,7 @@ import { buildSequenzyAppUrls, type AppUrlInput } from "../app-urls.js";
 import {
   apiRequest,
   areLocalFileUploadsEnabled,
+  getCompanyKeyIdentity,
   getSelectedCompanyId,
 } from "../runtime.js";
 
@@ -104,8 +105,45 @@ export async function uploadLocalDeliveryFile(
   };
 }
 
+const MAX_MEMOIZED_COMPANY_KEYS = 1000;
+// A company key is bound to one company for its whole life, so its account
+// lookup never changes. Account keys are never memoized: their current
+// company moves with select_company.
+const currentCompanyIdByCompanyKey = new Map<string, string>();
+
+export function clearResolvedCompanyIdMemo(): void {
+  currentCompanyIdByCompanyKey.clear();
+}
+
+export async function fetchCurrentCompanyId(): Promise<string | null> {
+  const memoKey = getCompanyKeyIdentity();
+  const memoized = memoKey
+    ? currentCompanyIdByCompanyKey.get(memoKey)
+    : undefined;
+  if (memoized) {
+    return memoized;
+  }
+
+  const account = await apiRequest<{ currentCompanyId: string | null }>(
+    "GET",
+    "/api/v1/account"
+  );
+  const companyId = account.currentCompanyId ?? null;
+  if (memoKey && companyId) {
+    if (currentCompanyIdByCompanyKey.size >= MAX_MEMOIZED_COMPANY_KEYS) {
+      const oldest = currentCompanyIdByCompanyKey.keys().next().value;
+      if (oldest !== undefined) {
+        currentCompanyIdByCompanyKey.delete(oldest);
+      }
+    }
+    currentCompanyIdByCompanyKey.set(memoKey, companyId);
+  }
+  return companyId;
+}
+
 export async function resolveCompanyIdForAppUrls(
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  defaultedCompanyId?: string | null
 ): Promise<string | undefined> {
   const explicitCompanyId = optionalString(args, "companyId");
   if (explicitCompanyId) {
@@ -117,12 +155,12 @@ export async function resolveCompanyIdForAppUrls(
     return selectedCompanyId;
   }
 
+  if (defaultedCompanyId) {
+    return defaultedCompanyId;
+  }
+
   try {
-    const account = await apiRequest<{ currentCompanyId: string | null }>(
-      "GET",
-      "/api/v1/account"
-    );
-    return account.currentCompanyId ?? undefined;
+    return (await fetchCurrentCompanyId()) ?? undefined;
   } catch {
     return undefined;
   }
@@ -336,7 +374,8 @@ export const dashboardUrlToolNames = new Set([
 export async function addAppUrlsToToolResult(
   name: string,
   args: Record<string, unknown>,
-  result: unknown
+  result: unknown,
+  defaultedCompanyId?: string | null
 ): Promise<unknown> {
   if (!isRecord(result) || !dashboardUrlToolNames.has(name)) {
     return result;
@@ -350,7 +389,8 @@ export async function addAppUrlsToToolResult(
     (companyRecord ? optionalString(companyRecord, "id") : undefined) ??
     (companyRecord ? optionalString(companyRecord, "companyId") : undefined);
   const companyId =
-    companyIdFromResult ?? (await resolveCompanyIdForAppUrls(args));
+    companyIdFromResult ??
+    (await resolveCompanyIdForAppUrls(args, defaultedCompanyId));
 
   if (!companyId) {
     return result;

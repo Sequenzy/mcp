@@ -9,6 +9,7 @@ await mock.module("../runtime.js", () => ({
   apiRequest: mockApiRequest,
   apiUploadRequest: async () => undefined,
   getSelectedCompanyId: () => "company_123",
+  getCompanyKeyIdentity: () => null,
   setSelectedCompanyId: () => undefined,
 }));
 

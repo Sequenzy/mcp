@@ -21,7 +21,7 @@ import {
   withOpenAiDefaultArguments,
 } from "./openai-profile.js";
 import type { SequenzyToolCallResult } from "./output-schemas.js";
-import { getToolsForProfile, type SequenzyMcpProfile } from "./profiles.js";
+import { getProfileToolByName, type SequenzyMcpProfile } from "./profiles.js";
 import { addRawHtmlWarning } from "./raw-html-warning.js";
 import { assertKnownToolArguments } from "./unknown-arguments.js";
 
@@ -68,9 +68,7 @@ export async function handleToolCall(
     profile === "openai" ? getOpenAiToolTarget(name) : { handlerName: name };
   const handlerName = target.handlerName;
   try {
-    const tool = getToolsForProfile(tools, profile).find(
-      (candidate) => candidate.name === name
-    );
+    const tool = getProfileToolByName(tools, profile, name);
     if (!tool) {
       throw new Error(`Tool is not available on this MCP surface: ${name}`);
     }
@@ -113,7 +111,12 @@ export async function handleToolCall(
     }
 
     result = addRawHtmlWarning(handlerName, handlerArgs, result);
-    result = await addAppUrlsToToolResult(handlerName, handlerArgs, result);
+    result = await addAppUrlsToToolResult(
+      handlerName,
+      handlerArgs,
+      result,
+      defaultedCompanyId
+    );
     if (profile === "openai") {
       result = projectOpenAiToolResult(handlerName, result);
     }
@@ -123,7 +126,7 @@ export async function handleToolCall(
       content: [
         {
           type: "text",
-          text: JSON.stringify(result, null, 2),
+          text: JSON.stringify(result),
         },
         // A separate text block, so structuredContent and the JSON above
         // keep exactly the fields they always had.

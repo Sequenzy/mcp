@@ -40,6 +40,27 @@ function buildToolsForProfile(
   return getOpenAiTools(tools);
 }
 
+const toolsByNameCache = new WeakMap<readonly Tool[], Map<string, Tool>>();
+
+export function getProfileToolByName(
+  tools: readonly Tool[],
+  profile: SequenzyMcpProfile,
+  name: string
+): Tool | undefined {
+  const profileTools = getToolsForProfile(tools, profile);
+  let byName = toolsByNameCache.get(profileTools);
+  if (!byName) {
+    byName = new Map();
+    for (const tool of profileTools) {
+      if (!byName.has(tool.name)) {
+        byName.set(tool.name, tool);
+      }
+    }
+    toolsByNameCache.set(profileTools, byName);
+  }
+  return byName.get(name);
+}
+
 /**
  * The standard profile is the full public MCP contract. The OpenAI profile is
  * derived from the same definitions so fixes do not fork, then removes or

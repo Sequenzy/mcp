@@ -19,6 +19,7 @@ await mock.module("../runtime.js", () => ({
     throw new Error("apiUploadRequest should not be called");
   }),
   getSelectedCompanyId: () => null,
+  getCompanyKeyIdentity: () => null,
   setSelectedCompanyId: () => undefined,
 }));
 

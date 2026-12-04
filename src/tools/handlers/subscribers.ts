@@ -303,10 +303,10 @@ export async function handleSubscriberTools(
         "update_subscriber",
         args
       );
+      // The API merges attributes itself; only tags (replace-only on PATCH)
+      // need the current profile read first.
       const needsCurrentProfile =
-        resolvedCustomAttributes?.source === "attributes" ||
-        args.addTags !== undefined ||
-        args.removeTags !== undefined;
+        args.addTags !== undefined || args.removeTags !== undefined;
       const detail = needsCurrentProfile
         ? await fetchDetailedSubscriberByIdentifier(identifier, companyId)
         : null;
@@ -370,15 +370,10 @@ export async function handleSubscriberTools(
         body.status = status;
       }
       if (resolvedCustomAttributes !== undefined) {
-        body.customAttributes =
-          resolvedCustomAttributes.source === "attributes"
-            ? {
-                ...(isRecord(detail?.subscriber.customAttributes)
-                  ? detail.subscriber.customAttributes
-                  : {}),
-                ...resolvedCustomAttributes.value,
-              }
-            : resolvedCustomAttributes.value;
+        body.customAttributes = resolvedCustomAttributes.value;
+        if (resolvedCustomAttributes.source === "attributes") {
+          body.customAttributesStrategy = "merge";
+        }
       }
       if (args.addTags || args.removeTags) {
         body.tags = nextTags;

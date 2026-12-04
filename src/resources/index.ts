@@ -3,6 +3,7 @@ import type { Resource } from "@modelcontextprotocol/server";
 import { buildSequenzyAppUrls } from "../app-urls.js";
 import { formatMcpError } from "../error-output.js";
 import { apiRequest, getSelectedCompanyId } from "../runtime.js";
+import { fetchCurrentCompanyId } from "../tools/delivery-and-urls.js";
 import { projectOpenAiToolResult } from "../tools/openai-profile.js";
 import type { SequenzyMcpProfile } from "../tools/profiles.js";
 
@@ -125,10 +126,8 @@ export async function handleResourceRead(
         break;
 
       case "sequenzy://company": {
-        const account = await apiRequest<{
-          currentCompanyId: string | null;
-        }>("GET", "/api/v1/account");
-        const companyId = getSelectedCompanyId() ?? account.currentCompanyId;
+        const companyId =
+          getSelectedCompanyId() ?? (await fetchCurrentCompanyId());
 
         if (!companyId) {
           throw new Error(
@@ -200,7 +199,7 @@ export async function handleResourceRead(
         {
           uri,
           mimeType: "application/json",
-          text: JSON.stringify(output, null, 2),
+          text: JSON.stringify(output),
         },
       ],
     };

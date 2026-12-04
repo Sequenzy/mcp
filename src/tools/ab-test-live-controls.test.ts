@@ -12,6 +12,7 @@ await mock.module("../runtime.js", () => ({
   apiUploadRequest: async () => ({}),
   areLocalFileUploadsEnabled: () => false,
   getSelectedCompanyId: () => null,
+  getCompanyKeyIdentity: () => null,
   setSelectedCompanyId: () => undefined,
 }));
 const { handleToolCall, tools } = await import("./index.js");

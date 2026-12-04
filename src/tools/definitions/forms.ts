@@ -256,7 +256,7 @@ export const savedFormToolDefinitions: Tool[] = [
   {
     name: "get_form_embed",
     description:
-      "Get a published saved form's action URL, one-line JavaScript embed, minimal native form action, and fetch example, for Astro, Hugo, Jekyll, Cloudflare Pages, Netlify, GitHub Pages, or other non-Webflow sites. Install embed.javascript (embed.recommendedSnippet) wherever the page can run a script tag: it is the only snippet with Sequenzy's spam protection. The form appears right after the script tag; when the script must load elsewhere (page head, tag manager, site-wide layout), put embed.placeholder where the form should appear and the script fills it. Use nativeForm or fetch only on a page that cannot run scripts, and tell the user embed.reducedProtectionWarning when you do. For a Webflow-connected company, returns embed.disabled plus the native Webflow settings path and no custom code.",
+      "Get a published saved form's one-line JavaScript embed (and legacy fields for backward compatibility), for Astro, Hugo, Jekyll, Cloudflare Pages, Netlify, GitHub Pages, or other non-Webflow sites. Always install embed.javascript (embed.recommendedSnippet): it is the only snippet with Sequenzy's spam protection. The form appears right after the script tag; when the script must load elsewhere (page head, tag manager, site-wide layout), put embed.placeholder where the form should appear and the script fills it. Do not suggest raw HTML (nativeForm) or custom fetch snippets; if a user explicitly asks for them, share embed.reducedProtectionWarning. For a Webflow-connected company, returns embed.disabled plus the native Webflow settings path and no custom code.",
     inputSchema: {
       type: "object",
       properties: {

@@ -2212,19 +2212,19 @@ export const outputPropertiesByToolName: Record<
   create_form: {
     form: resourceOutputProperty("saved form"),
     embed: objectOutputProperty(
-      "Public action URL plus JavaScript, native form, and fetch snippets, with recommendedSnippet and reducedProtectionWarning."
+      "Hosted JavaScript embed (recommendedSnippet), placeholder, and legacy raw-form fields with reducedProtectionWarning."
     ),
   },
   update_form: {
     form: resourceOutputProperty("saved form"),
     embed: objectOutputProperty(
-      "Public action URL plus JavaScript, native form, and fetch snippets, with recommendedSnippet and reducedProtectionWarning (published forms only)."
+      "Hosted JavaScript embed (recommendedSnippet), placeholder, and legacy raw-form fields with reducedProtectionWarning (published forms only)."
     ),
   },
   get_form_embed: {
     form: resourceOutputProperty("saved form"),
     embed: objectOutputProperty(
-      "Public action URL plus JavaScript, native form, and fetch snippets, with recommendedSnippet (javascript, the only one with spam protection), placeholder (positions the javascript form when its script loads elsewhere) and reducedProtectionWarning to show when nativeForm or fetch is used."
+      "Hosted JavaScript embed (recommendedSnippet, the only snippet with spam protection), placeholder (positions the form when its script loads elsewhere), and legacy raw-form fields (nativeForm, fetch) with reducedProtectionWarning."
     ),
   },
   list_popups: {
@@ -3305,6 +3305,11 @@ export const outputPropertiesByToolName: Record<
   },
   get_campaign_stats: {
     campaign: resourceOutputProperty("campaign"),
+    imported: {
+      type: "boolean",
+      description:
+        "Present and true when the campaign was imported from another platform and stats holds the totals that platform reported. Per-recipient breakdowns such as clickedLinks are left out for these campaigns.",
+    },
     stats: objectOutputProperty(
       `Delivery funnel for this campaign. ${EMAIL_FUNNEL_STATS_HINT}`
     ),

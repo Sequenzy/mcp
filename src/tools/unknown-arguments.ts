@@ -62,6 +62,17 @@ function getKnownArguments(toolName: string): Set<string> | null {
   return knownArgumentsByTool.get(toolName) ?? null;
 }
 
+const knownArgumentsBySchemaProperties = new WeakMap<object, Set<string>>();
+
+function getKnownArgumentsFromProperties(properties: object): Set<string> {
+  let known = knownArgumentsBySchemaProperties.get(properties);
+  if (!known) {
+    known = new Set(Object.keys(properties));
+    knownArgumentsBySchemaProperties.set(properties, known);
+  }
+  return known;
+}
+
 export function assertKnownToolArguments(
   toolName: string,
   args: Record<string, unknown>,
@@ -69,7 +80,7 @@ export function assertKnownToolArguments(
 ): void {
   const schemaProperties = inputSchema?.properties;
   const known = schemaProperties
-    ? new Set(Object.keys(schemaProperties))
+    ? getKnownArgumentsFromProperties(schemaProperties)
     : getKnownArguments(toolName);
   // An unregistered tool name is reported by the dispatcher itself.
   if (!known) {

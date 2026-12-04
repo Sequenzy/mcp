@@ -84,9 +84,11 @@ describe("tool results", () => {
   it("adds a separate note block and leaves structured content unchanged", async () => {
     const apiResult = { success: true, campaigns: [] };
     let defaulted = true;
+    let apiCalls = 0;
     await mock.module("./runtime.js", () => ({
       ...actualRuntime,
       apiRequest: async () => {
+        apiCalls += 1;
         recordDefaultedCompany(
           responseWithHeaders(
             defaulted
@@ -102,6 +104,7 @@ describe("tool results", () => {
       apiUploadRequest: async () => undefined,
       areLocalFileUploadsEnabled: () => false,
       getSelectedCompanyId: () => null,
+      getCompanyKeyIdentity: () => null,
       setSelectedCompanyId: () => undefined,
     }));
     const { handleToolCall } = await import("./tools/index.js");
@@ -109,14 +112,20 @@ describe("tool results", () => {
     const result = await handleToolCall("list_campaigns", {});
     expect(result.isError).toBeUndefined();
     expect(result.content).toHaveLength(2);
-    expect(result.content[0]?.text).toBe(JSON.stringify(apiResult, null, 2));
+    expect(result.content[0]?.text).not.toContain("\n");
+    expect(JSON.parse(result.content[0]?.text ?? "")).toEqual(
+      result.structuredContent
+    );
     expect(result.content[1]?.text).toBe(
       formatDefaultedCompanyNote("company-default")
     );
     expect(result.structuredContent).toMatchObject(apiResult);
-    expect(JSON.stringify(result.structuredContent)).not.toContain(
-      "company-default"
-    );
+    expect(JSON.stringify(result.structuredContent)).not.toContain("Note:");
+    expect(
+      (result.structuredContent as { appUrls: { dashboard: string } }).appUrls
+        .dashboard
+    ).toContain("company-default");
+    expect(apiCalls).toBe(1);
 
     defaulted = false;
     const explicit = await handleToolCall("list_campaigns", {});

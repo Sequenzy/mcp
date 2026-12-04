@@ -18,6 +18,7 @@ await mock.module("../runtime.js", () => ({
   },
   areLocalFileUploadsEnabled: () => false,
   getSelectedCompanyId: () => null,
+  getCompanyKeyIdentity: () => null,
   setSelectedCompanyId: () => undefined,
 }));
 

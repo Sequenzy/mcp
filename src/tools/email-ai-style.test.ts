@@ -11,6 +11,7 @@ await mock.module("../runtime.js", () => ({
   apiRequest: request,
   apiUploadRequest: async () => undefined,
   getSelectedCompanyId: () => null,
+  getCompanyKeyIdentity: () => null,
   setSelectedCompanyId: () => undefined,
 }));
 const { handleToolCall, tools } = await import("./index.js");

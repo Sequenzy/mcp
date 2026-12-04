@@ -18,6 +18,7 @@ await mock.module("../runtime.js", () => ({
   },
   areLocalFileUploadsEnabled: () => false,
   getSelectedCompanyId: () => null,
+  getCompanyKeyIdentity: () => null,
   setSelectedCompanyId: () => undefined,
 }));
 
@@ -1264,20 +1265,8 @@ describe("subscriber MCP tools", () => {
     expect(mockApiRequest).not.toHaveBeenCalled();
   });
 
-  it("merges existing custom attributes when updating a subscriber", async () => {
-    mockApiRequest
-      .mockResolvedValueOnce({
-        success: true,
-        subscriber: {
-          email: "detail@example.com",
-          tags: ["vip"],
-          customAttributes: {
-            plan: "starter",
-            region: "us",
-          },
-        },
-      })
-      .mockResolvedValueOnce({ success: true });
+  it("merges attributes server-side without reading the subscriber first", async () => {
+    mockApiRequest.mockResolvedValueOnce({ success: true });
 
     await handleToolCall("update_subscriber", {
       email: "detail@example.com",
@@ -1286,17 +1275,42 @@ describe("subscriber MCP tools", () => {
       },
     });
 
+    expect(mockApiRequest.mock.calls).toHaveLength(1);
+    expect(mockApiRequest.mock.calls[0]?.[0]).toBe("PATCH");
+    expect(mockApiRequest.mock.calls[0]?.[1]).toBe(
+      "/api/v1/subscribers/detail%40example.com"
+    );
+    expect(mockApiRequest.mock.calls[0]?.[2]).toEqual({
+      customAttributes: { plan: "pro" },
+      customAttributesStrategy: "merge",
+    });
+  });
+
+  it("still reads the subscriber first when attributes change together with tags", async () => {
+    mockApiRequest
+      .mockResolvedValueOnce({
+        success: true,
+        subscriber: {
+          email: "detail@example.com",
+          tags: ["vip"],
+          customAttributes: { plan: "starter" },
+        },
+      })
+      .mockResolvedValueOnce({ success: true });
+
+    await handleToolCall("update_subscriber", {
+      email: "detail@example.com",
+      attributes: { plan: "pro" },
+      addTags: ["beta"],
+    });
+
     expect(mockApiRequest.mock.calls).toHaveLength(2);
     expect(mockApiRequest.mock.calls[0]?.[0]).toBe("GET");
     expect(mockApiRequest.mock.calls[1]?.[0]).toBe("PATCH");
-    expect(mockApiRequest.mock.calls[1]?.[1]).toBe(
-      "/api/v1/subscribers/detail%40example.com"
-    );
     expect(mockApiRequest.mock.calls[1]?.[2]).toEqual({
-      customAttributes: {
-        plan: "pro",
-        region: "us",
-      },
+      customAttributes: { plan: "pro" },
+      customAttributesStrategy: "merge",
+      tags: ["vip", "beta"],
     });
   });
 
@@ -1773,8 +1787,8 @@ describe("subscriber MCP tools", () => {
 
     expect(result.isError).toBeUndefined();
     expect(result.structuredContent).toEqual(partialResult);
-    expect(result.content[0]?.text).toContain('"failed": 1');
-    expect(result.content[0]?.text).toContain('"index": 1');
+    expect(result.content[0]?.text).toContain('"failed":1');
+    expect(result.content[0]?.text).toContain('"index":1');
   });
 
   it("preserves structured recovery details for post-write side-effect failures", async () => {
@@ -1800,7 +1814,7 @@ describe("subscriber MCP tools", () => {
 
     expect(result.isError).toBeUndefined();
     expect(result.structuredContent).toEqual(partialResult);
-    expect(result.content[0]?.text).toContain('"sideEffectFailed": 1');
+    expect(result.content[0]?.text).toContain('"sideEffectFailed":1');
   });
 
   it("accepts and forwards warehouse nulls in event imports", async () => {

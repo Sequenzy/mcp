@@ -82,6 +82,43 @@ function getApiKey(): string | undefined {
   );
 }
 
+const COMPANY_KEY_PREFIX = "seq_live_";
+const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
+
+/**
+ * Identity of the configured credentials when they are a company key, else
+ * null. Company keys never change company, which is what makes per-key
+ * memoization of account lookups safe.
+ */
+export function getCompanyKeyIdentity(): string | null {
+  const apiKey = getApiKey();
+  if (!apiKey?.startsWith(COMPANY_KEY_PREFIX)) {
+    return null;
+  }
+  return `${getApiUrl()}\0${apiKey}`;
+}
+
+export function getRequestTimeoutMs(): number {
+  const configured = Number(process.env.SEQUENZY_MCP_TIMEOUT_MS);
+  return Number.isFinite(configured) && configured > 0
+    ? configured
+    : DEFAULT_REQUEST_TIMEOUT_MS;
+}
+
+// Without a deadline one stalled connection holds the tool call, and on the
+// hosted server the whole request, open indefinitely.
+function fetchWithDefaultTimeout(
+  input: string | URL,
+  init: RequestInit
+): Promise<Response> {
+  return fetch(
+    input,
+    init.signal
+      ? init
+      : { ...init, signal: AbortSignal.timeout(getRequestTimeoutMs()) }
+  );
+}
+
 /**
  * `companyIdOverride` of `null` sends the request with no company header at
  * all, rather than falling back to the current selection. Account-level
@@ -257,7 +294,7 @@ export async function apiRequest<T>(
 
   try {
     response = await fetchWithTransientRetry(method, () =>
-      fetch(`${getApiUrl()}${path}`, {
+      fetchWithDefaultTimeout(`${getApiUrl()}${path}`, {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
@@ -319,7 +356,7 @@ export async function apiUploadRequest(
 
   let response: Response;
   try {
-    response = await fetch(targetUrl, {
+    response = await fetchWithDefaultTimeout(targetUrl, {
       method: "PUT",
       headers: buildApiHeaders(contentType, companyIdOverride),
       body: bytes,

@@ -1676,16 +1676,16 @@ spacing are pixels, weights range from 100 to 900, and text transforms are
 | `list_forms`     | List saved forms with their server-managed audience settings, content blocks, and public action URLs.            |
 | `create_form`    | Create and publish a saved form with standard email/name fields, audience settings, theme, and success behavior. |
 | `update_form`    | Update a saved form, including its complete ordered block array and typed custom fields.                         |
-| `get_form_embed` | Return the public action URL, hosted JavaScript (recommended), minimal native form, and fetch example for a saved form, plus `recommendedSnippet` and `reducedProtectionWarning`. |
+| `get_form_embed` | Return the hosted JavaScript embed (`recommendedSnippet`), optional `placeholder`, and legacy raw-form fields (`reducedProtectionWarning`) for a saved form. |
 
 For Astro, Hugo, Jekyll, Cloudflare Pages, Netlify, GitHub Pages, or any other
 static site, call `list_forms`, use `create_form` if a suitable form does not
 exist, then call `get_form_embed`. The returned opaque `formId` is the public
 capability: lists, tags, duplicate behavior, and success handling remain
 server-side, so the deployed browser code never contains a Sequenzy API key.
-Install the `javascript` snippet (`recommendedSnippet`): only the script
-carries spam protection, so use `nativeForm` or `fetch` only where scripts
-cannot run, and pass `reducedProtectionWarning` on to the user. The form
+Always install the `javascript` snippet (`recommendedSnippet`): only the script
+carries spam protection. Do not suggest `nativeForm` or `fetch`, and pass
+`reducedProtectionWarning` on if a user asks for them. The form
 appears right after the script tag; when the script loads elsewhere, put the
 returned `placeholder` where the form should appear.
 Generated native and standalone markup includes "Powered by Sequenzy" for free
@@ -1719,12 +1719,10 @@ run it, must confirm by email before they are subscribed. Turning it on requires
 
 Set `submitTokenMode` to `strict` on the same tools ("Embed-only signups" in
 the dashboard) to accept only signups sent by the hosted JavaScript embed or
-popup script. Signups from the plain HTML or fetch snippets, direct posts and
+popup script. Signups from legacy plain HTML or fetch snippets, direct posts and
 mobile SDK signups get the normal success response but add no contact and send
 no confirmation email; with `botProtection` on, signups that fail the check are
-dropped the same way. `enforce` makes tokenless signups confirm by email, and
-`inherit` (the default) follows the workspace. A form or popup setting can only
-tighten the workspace mode.
+dropped the same way. `enforce` makes tokenless signups confirm by email, and `inherit` (the default) uses Sequenzy's standard checks.
 
 ### Saved Popups
 
