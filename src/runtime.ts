@@ -17,10 +17,30 @@ const AUTHENTICATED_IMAGE_UPLOAD_PATHS = new Set([
   "/v1/media/upload-bytes",
 ]);
 
+const INTERNAL_MCP_DISPATCH_HEADER = "x-sequenzy-internal-mcp";
+
 export interface McpRequestContext {
   apiKey?: string | undefined;
   apiUrl?: string | undefined;
   selectedCompanyId?: string | null | undefined;
+  dispatch?: ((request: Request) => Promise<Response>) | undefined;
+  forwardedHeaders?: Readonly<Record<string, string>> | undefined;
+  mcpProfile?: string | undefined;
+  clientFamily?: string | undefined;
+}
+
+export function getMcpRequestTelemetryContext(): {
+  profile?: string;
+  clientFamily?: string;
+} {
+  const context = requestContextStorage.getStore();
+  if (!context) {
+    return {};
+  }
+  return {
+    ...(context.mcpProfile ? { profile: context.mcpProfile } : {}),
+    ...(context.clientFamily ? { clientFamily: context.clientFamily } : {}),
+  };
 }
 
 const requestContextStorage = new AsyncLocalStorage<McpRequestContext>();
@@ -119,6 +139,34 @@ function fetchWithDefaultTimeout(
   );
 }
 
+function sendApiHttpRequest(
+  input: string | URL,
+  init: RequestInit
+): Promise<Response> {
+  const context = requestContextStorage.getStore();
+  if (context?.dispatch) {
+    const headers = new Headers(init.headers);
+    if (context.forwardedHeaders) {
+      for (const [key, value] of Object.entries(context.forwardedHeaders)) {
+        if (!headers.has(key)) {
+          headers.set(key, value);
+        }
+      }
+    }
+    headers.set(INTERNAL_MCP_DISPATCH_HEADER, "1");
+    const syntheticRequest = new Request(
+      typeof input === "string" ? input : input.toString(),
+      {
+        method: init.method,
+        headers,
+        body: init.body,
+      }
+    );
+    return context.dispatch(syntheticRequest);
+  }
+  return fetchWithDefaultTimeout(input, init);
+}
+
 /**
  * `companyIdOverride` of `null` sends the request with no company header at
  * all, rather than falling back to the current selection. Account-level
@@ -148,6 +196,13 @@ function buildApiHeaders(
       : (companyIdOverride ?? getSelectedCompanyId());
   if (effectiveCompanyId) {
     headers["x-company-id"] = effectiveCompanyId;
+  }
+  const context = requestContextStorage.getStore();
+  if (context?.mcpProfile) {
+    headers["x-sequenzy-mcp-profile"] = context.mcpProfile;
+  }
+  if (context?.clientFamily) {
+    headers["x-sequenzy-client-family"] = context.clientFamily;
   }
   Object.assign(headers, requestHeaders);
   return headers;
@@ -294,7 +349,7 @@ export async function apiRequest<T>(
 
   try {
     response = await fetchWithTransientRetry(method, () =>
-      fetchWithDefaultTimeout(`${getApiUrl()}${path}`, {
+      sendApiHttpRequest(`${getApiUrl()}${path}`, {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
@@ -356,7 +411,7 @@ export async function apiUploadRequest(
 
   let response: Response;
   try {
-    response = await fetchWithDefaultTimeout(targetUrl, {
+    response = await sendApiHttpRequest(targetUrl, {
       method: "PUT",
       headers: buildApiHeaders(contentType, companyIdOverride),
       body: bytes,

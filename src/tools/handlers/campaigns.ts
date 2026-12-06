@@ -7,6 +7,7 @@ import {
   validateCreateTemplateContentArgs,
   validateCampaignDeliveryPacingArgs,
   validateScheduleCampaignArgs,
+  validateSendCampaignArgs,
   validateEmailPresetArg,
   validateCreateCampaignGoalArgs,
   validateUpdateCampaignGoalArgs,
@@ -1043,12 +1044,25 @@ export async function handleCampaignTools(
         100
       );
 
-      const optionalParams: Array<[string, string | number | undefined]> = [
+      let captured: boolean | undefined;
+      if (args.captured !== undefined) {
+        if (typeof args.captured !== "boolean") {
+          throw new Error(
+            "`captured` must be a boolean when calling `list_email_sends`."
+          );
+        }
+        captured = args.captured;
+      }
+
+      const optionalParams: Array<
+        [string, string | number | boolean | undefined]
+      > = [
         ["status", status],
         ["emailType", emailType],
         ["bounceType", bounceType],
         ["sortField", sortField],
         ["sortOrder", sortOrder],
+        ["captured", captured],
         ["days", days],
         ["page", page],
         ["limit", limit],
@@ -1264,6 +1278,38 @@ export async function handleCampaignTools(
       break;
     }
 
+    case "send_campaign": {
+      const companyId = args.companyId as string | undefined;
+      validateSendCampaignArgs(args);
+      const campaignId = requiredString("send_campaign", args, "campaignId");
+      result = await apiRequest(
+        "POST",
+        `/api/v1/campaigns/${encodeURIComponent(campaignId)}/send`,
+        {
+          ...(args.targetLists !== undefined && {
+            targetLists: args.targetLists,
+          }),
+          ...(args.listIds !== undefined && {
+            listIds: args.listIds,
+          }),
+          ...(args.sendTimeOptimization !== undefined && {
+            sendTimeOptimization: args.sendTimeOptimization,
+          }),
+          ...(args.sendTimeWindowHours !== undefined && {
+            sendTimeWindowHours: args.sendTimeWindowHours,
+          }),
+          ...(args.spreadOverHours !== undefined && {
+            spreadOverHours: args.spreadOverHours,
+          }),
+          ...(args.maxRecipients !== undefined && {
+            maxRecipients: args.maxRecipients,
+          }),
+        },
+        companyId
+      );
+      break;
+    }
+
     case "send_test_email": {
       const companyId = args.companyId as string | undefined;
       result = await apiRequest(
@@ -1326,6 +1372,19 @@ export async function handleCampaignTools(
       result = await apiRequest(
         "DELETE",
         `/api/v1/campaigns/${encodeURIComponent(campaignId)}/share-link`,
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "publish_campaign_to_archive":
+    case "unpublish_campaign_from_archive": {
+      const companyId = args.companyId as string | undefined;
+      const campaignId = requiredString(name, args, "campaignId");
+      result = await apiRequest(
+        name === "publish_campaign_to_archive" ? "POST" : "DELETE",
+        `/api/v1/campaigns/${encodeURIComponent(campaignId)}/public-archive`,
         undefined,
         companyId
       );

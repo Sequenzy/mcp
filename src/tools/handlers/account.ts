@@ -4,6 +4,7 @@ import {
   getSelectedCompanyId,
   setSelectedCompanyId,
 } from "../../runtime.js";
+import { sendUpdateCompany } from "../company-update.js";
 import {
   buildCreateCompanyBody,
   buildUpdateTrackingSettingsBody,
@@ -13,7 +14,6 @@ import {
   resolveCompanyIdForAppUrls,
   resolveRequiredCompanyId,
 } from "../internal.js";
-import { sendUpdateCompany } from "../company-update.js";
 
 /**
  * Company IDs from an account payload, or `null` when the payload does not
@@ -76,6 +76,28 @@ export async function handleAccountTools(
   let result: unknown;
 
   switch (name) {
+    case "get_account_usage": {
+      const companyId = args.companyId as string | undefined;
+      result = await apiRequest(
+        "GET",
+        "/api/v1/account/usage",
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "get_workspace_brief": {
+      const companyId = args.companyId as string | undefined;
+      result = await apiRequest(
+        "GET",
+        "/api/v1/workspace/brief",
+        undefined,
+        companyId
+      );
+      break;
+    }
+
     case "get_account": {
       // Sent without a company header: this lookup must succeed even when the
       // current selection points at a company that no longer exists.
@@ -492,6 +514,13 @@ export async function handleAccountTools(
           ...(args.trackingPrefix !== undefined && {
             trackingPrefix: args.trackingPrefix,
           }),
+          ...(args.separateTracking !== undefined && {
+            separateTracking: args.separateTracking,
+          }),
+          ...(args.fromName !== undefined && { fromName: args.fromName }),
+          ...(args.fromLocalPart !== undefined && {
+            fromLocalPart: args.fromLocalPart,
+          }),
         },
         companyId
       );
@@ -511,21 +540,26 @@ export async function handleAccountTools(
 
     case "get_tracking_domain": {
       const companyId = args.companyId as string | undefined;
-      result = await apiRequest(
-        "GET",
-        "/api/v1/tracking-domain",
-        undefined,
-        companyId
-      );
+      const sendingDomain = (args.sendingDomain as string | undefined)?.trim();
+      const path = sendingDomain
+        ? `/api/v1/tracking-domain?sendingDomain=${encodeURIComponent(sendingDomain)}`
+        : "/api/v1/tracking-domain";
+      result = await apiRequest("GET", path, undefined, companyId);
       break;
     }
 
     case "set_tracking_domain": {
       const companyId = args.companyId as string | undefined;
+      const body: Record<string, unknown> = {};
+      if (args.domain !== undefined) body.domain = args.domain;
+      if (args.sendingDomain !== undefined) {
+        body.sendingDomain = args.sendingDomain;
+      }
+      if (args.useShared !== undefined) body.useShared = args.useShared;
       result = await apiRequest(
         "PUT",
         "/api/v1/tracking-domain",
-        { domain: args.domain },
+        body,
         companyId
       );
       break;
@@ -533,10 +567,15 @@ export async function handleAccountTools(
 
     case "verify_tracking_domain": {
       const companyId = args.companyId as string | undefined;
+      const body: Record<string, unknown> = {};
+      if (args.sendingDomain !== undefined) {
+        body.sendingDomain = args.sendingDomain;
+      }
+      if (args.domain !== undefined) body.domain = args.domain;
       result = await apiRequest(
         "POST",
         "/api/v1/tracking-domain/verify",
-        undefined,
+        Object.keys(body).length > 0 ? body : undefined,
         companyId
       );
       break;
@@ -544,9 +583,17 @@ export async function handleAccountTools(
 
     case "remove_tracking_domain": {
       const companyId = args.companyId as string | undefined;
+      const params = new URLSearchParams();
+      if (typeof args.sendingDomain === "string" && args.sendingDomain.trim()) {
+        params.set("sendingDomain", args.sendingDomain.trim());
+      }
+      if (typeof args.domain === "string" && args.domain.trim()) {
+        params.set("domain", args.domain.trim());
+      }
+      const query = params.toString();
       result = await apiRequest(
         "DELETE",
-        "/api/v1/tracking-domain",
+        query ? `/api/v1/tracking-domain?${query}` : "/api/v1/tracking-domain",
         undefined,
         companyId
       );
@@ -702,6 +749,33 @@ export async function handleAccountTools(
         "DELETE",
         "/api/v1/frequency-cap",
         undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "get_public_archive": {
+      const companyId = args.companyId as string | undefined;
+      result = await apiRequest(
+        "GET",
+        "/api/v1/public-archive",
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "update_public_archive": {
+      const companyId = args.companyId as string | undefined;
+      if (typeof args.enabled !== "boolean") {
+        throw new Error(
+          "`enabled` must be true or false when calling `update_public_archive`."
+        );
+      }
+      result = await apiRequest(
+        "PATCH",
+        "/api/v1/public-archive",
+        { enabled: args.enabled },
         companyId
       );
       break;

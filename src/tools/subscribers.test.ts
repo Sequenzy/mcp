@@ -1028,6 +1028,109 @@ describe("subscriber MCP tools", () => {
     expect(mockApiRequest).not.toHaveBeenCalled();
   });
 
+  it("forwards enrollSequenceIds on add_subscriber and rejects conflicts", async () => {
+    mockApiRequest.mockResolvedValue({
+      success: true,
+      subscriber: { email: "subset@example.com" },
+      sequencesStarted: [{ id: "seq_1", name: "Welcome" }],
+    });
+
+    const ok = await handleToolCall("add_subscriber", {
+      email: "subset@example.com",
+      enrollSequenceIds: ["seq_1", "seq_2", "seq_1"],
+    });
+    expect(ok.isError).toBeUndefined();
+    expect(mockApiRequest.mock.calls[0]?.[2]).toEqual({
+      email: "subset@example.com",
+      tags: undefined,
+      lists: undefined,
+      enrollSequenceIds: ["seq_1", "seq_2"],
+    });
+
+    mockApiRequest.mockClear();
+    const conflict = await handleToolCall("add_subscriber", {
+      email: "conflict@example.com",
+      enrollInSequences: false,
+      enrollSequenceIds: ["seq_1"],
+    });
+    expect(conflict.isError).toBe(true);
+    expect(mockApiRequest).not.toHaveBeenCalled();
+
+    const emptyConflict = await handleToolCall("add_subscriber", {
+      email: "conflict2@example.com",
+      enrollInSequences: true,
+      enrollSequenceIds: [],
+    });
+    expect(emptyConflict.isError).toBe(true);
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
+
+  it("forwards enrollSequenceIds on create_subscriber_import and rejects conflicts", async () => {
+    mockApiRequest.mockResolvedValue({
+      success: true,
+      import: { id: "imp_1", status: "running" },
+    });
+
+    const ok = await handleToolCall("create_subscriber_import", {
+      subscribers: [{ email: "batch@example.com" }],
+      enrollSequenceIds: ["seq_1"],
+    });
+    expect(ok.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "POST",
+      "/api/v1/subscribers/imports",
+      {
+        subscribers: [{ email: "batch@example.com" }],
+        enrollSequenceIds: ["seq_1"],
+      },
+      undefined
+    );
+
+    mockApiRequest.mockClear();
+    const conflict = await handleToolCall("create_subscriber_import", {
+      subscribers: [{ email: "batch@example.com" }],
+      enrollInSequences: false,
+      enrollSequenceIds: ["seq_1"],
+    });
+    expect(conflict.isError).toBe(true);
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
+
+  it("calls POST /api/v1/subscribers/sequences-preview from preview_subscriber_sequences", async () => {
+    mockApiRequest.mockResolvedValue({
+      success: true,
+      sequences: [
+        {
+          id: "seq_1",
+          name: "Welcome",
+          trigger: {
+            type: "contact_added",
+            listId: "list_1",
+            listName: "Newsletter",
+          },
+        },
+      ],
+    });
+
+    const result = await handleToolCall("preview_subscriber_sequences", {
+      companyId: "comp_1",
+      listIds: ["list_1"],
+      tags: ["vip"],
+    });
+    expect(result.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "POST",
+      "/api/v1/subscribers/sequences-preview",
+      { listIds: ["list_1"], tags: ["vip"] },
+      "comp_1"
+    );
+
+    const tool = tools.find(
+      (candidate) => candidate.name === "preview_subscriber_sequences"
+    );
+    expect(tool?.annotations?.readOnlyHint).toBe(true);
+  });
+
   it("reports when add_subscriber cannot apply an existing contact's requested status", async () => {
     mockApiRequest.mockResolvedValue({
       success: true,

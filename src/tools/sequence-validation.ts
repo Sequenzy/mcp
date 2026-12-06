@@ -253,10 +253,14 @@ function validateBranchConditionFields(
   if (
     conditionType.startsWith("field_") &&
     (!optionalString(value, "fieldName") ||
-      !optionalString(value, "fieldValue"))
+      (conditionType !== "field_exists" &&
+        conditionType !== "field_not_exists" &&
+        !optionalString(value, "fieldValue")))
   ) {
     throw new Error(
-      `\`${pathLabel}\` must provide \`fieldName\` and \`fieldValue\` for ${conditionType} when calling \`insert_sequence_step\`.`
+      conditionType === "field_exists" || conditionType === "field_not_exists"
+        ? `\`${pathLabel}\` must provide \`fieldName\` for ${conditionType} when calling \`insert_sequence_step\`.`
+        : `\`${pathLabel}\` must provide \`fieldName\` and \`fieldValue\` for ${conditionType} when calling \`insert_sequence_step\`.`
     );
   }
 }
@@ -474,9 +478,13 @@ export function buildInsertSequenceStepBody(
       "event_received",
       "link_clicked",
       "field_equals",
+      "field_not_equals",
       "field_contains",
       "field_greater_than",
       "field_less_than",
+      "field_exists",
+      "field_not_exists",
+      "field_one_of",
       "has_phone",
       "sms_subscribed",
       "has_push_device",
@@ -835,9 +843,13 @@ export function buildInsertSequenceStepBody(
         "event_received",
         "link_clicked",
         "field_equals",
+        "field_not_equals",
         "field_contains",
         "field_greater_than",
         "field_less_than",
+        "field_exists",
+        "field_not_exists",
+        "field_one_of",
         "has_phone",
         "sms_subscribed",
         "has_push_device",
@@ -888,10 +900,15 @@ export function buildInsertSequenceStepBody(
       if (
         conditionType.startsWith("field_") &&
         (!optionalString(args, "fieldName") ||
-          !optionalString(args, "fieldValue"))
+          (conditionType !== "field_exists" &&
+            conditionType !== "field_not_exists" &&
+            !optionalString(args, "fieldValue")))
       ) {
         throw new Error(
-          "`fieldName` and `fieldValue` are required for field conditions."
+          conditionType === "field_exists" ||
+            conditionType === "field_not_exists"
+            ? "`fieldName` is required for field existence conditions."
+            : "`fieldName` and `fieldValue` are required for field conditions."
         );
       }
       const config: Record<string, unknown> = {

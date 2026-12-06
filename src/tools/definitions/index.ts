@@ -54,6 +54,7 @@ import { transactionalToolDefinitions } from "./transactional.js";
 import { warehouseToolDefinitions } from "./warehouse.js";
 import { webTrackingToolDefinitions } from "./web-tracking.js";
 import { webhookToolDefinitions } from "./webhooks.js";
+import { toolsetDiscoveryToolDefinitions } from "../toolsets.js";
 
 export const toolDefinitions: Tool[] = [
   ...appToolDefinitions,
@@ -110,4 +111,5 @@ export const toolDefinitions: Tool[] = [
   ...warehouseToolDefinitions,
   ...aiGenerationToolDefinitions,
   ...feedbackToolDefinitions,
+  ...toolsetDiscoveryToolDefinitions,
 ];

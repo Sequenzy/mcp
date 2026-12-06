@@ -305,6 +305,7 @@ export const dashboardUrlToolNames = new Set([
   "create_campaign_for_audience",
   "update_campaign",
   "schedule_campaign",
+  "send_campaign",
   "unschedule_campaign",
   "send_test_email",
   "cancel_campaign",

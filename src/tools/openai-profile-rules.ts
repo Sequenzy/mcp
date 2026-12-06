@@ -34,6 +34,11 @@ export type RestrictedCategory =
 export const OPENAI_EXCLUDED_TOOL_NAMES: ReadonlySet<string> = new Set([
   // Not yet submitted for OpenAI app review.
   "open_sequenzy",
+  "send_campaign",
+  "get_account_usage",
+  "get_workspace_brief",
+  "list_toolsets",
+  "call_toolset_tool",
   "connect_integration",
   "create_api_key",
   // Accept storage or warehouse credentials.

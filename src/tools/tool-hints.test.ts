@@ -209,6 +209,34 @@ describe("tool hints", () => {
     }
   });
 
+  it("classifies the public archive tools", () => {
+    expect(hintsFor("get_public_archive")).toMatchObject({
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    });
+    // Publishing only adds a public page and keeps the same URL on repeat.
+    expect(hintsFor("publish_campaign_to_archive")).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    });
+    // A new slug breaks old links; unpublishing takes a public page down.
+    for (const name of [
+      "update_public_archive",
+      "unpublish_campaign_from_archive",
+    ]) {
+      expect({ name, ...hintsFor(name) }).toMatchObject({
+        name,
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true,
+      });
+    }
+  });
+
   it("marks subscriber-visible lists open-world", () => {
     // Public lists appear in the email preference center.
     expect(hintsFor("create_list")).toMatchObject({

@@ -42,6 +42,33 @@ function requireStringArray(
   return normalized;
 }
 
+const MAX_ENROLL_SEQUENCE_IDS = 100;
+
+function parseOptionalEnrollSequenceIds(
+  toolName: string,
+  args: Record<string, unknown>
+): string[] | undefined {
+  const ids = requireStringArray(toolName, args, "enrollSequenceIds");
+  if (ids === undefined) return undefined;
+  const deduped = [...new Set(ids)];
+  if (deduped.length > MAX_ENROLL_SEQUENCE_IDS) {
+    throw new Error(
+      `\`enrollSequenceIds\` accepts at most ${MAX_ENROLL_SEQUENCE_IDS} sequence IDs when calling \`${toolName}\`.`
+    );
+  }
+  if (deduped.length > 0 && args.enrollInSequences === false) {
+    throw new Error(
+      `Provide either \`enrollInSequences: false\` or a non-empty \`enrollSequenceIds\` array when calling \`${toolName}\`, not both.`
+    );
+  }
+  if (deduped.length === 0 && args.enrollInSequences === true) {
+    throw new Error(
+      `\`enrollInSequences: true\` conflicts with an empty \`enrollSequenceIds\` array when calling \`${toolName}\`.`
+    );
+  }
+  return deduped;
+}
+
 export function buildBulkSubscriberTagBody(
   toolName: string,
   args: Record<string, unknown>
@@ -149,6 +176,10 @@ export async function handleSubscriberTools(
           "`enrollInSequences` must be a boolean when calling `add_subscriber`."
         );
       }
+      const enrollSequenceIds = parseOptionalEnrollSequenceIds(
+        "add_subscriber",
+        args
+      );
       const resolvedCustomAttributes = resolveSubscriberCustomAttributes(
         "add_subscriber",
         args
@@ -181,6 +212,7 @@ export async function handleSubscriberTools(
           ...(typeof args.enrollInSequences === "boolean" && {
             enrollInSequences: args.enrollInSequences,
           }),
+          ...(enrollSequenceIds !== undefined && { enrollSequenceIds }),
           ...(args.createdAt !== undefined && { createdAt: args.createdAt }),
         },
         companyId
@@ -241,6 +273,18 @@ export async function handleSubscriberTools(
         "optInMode",
         ["default", "confirmed", "double_opt_in"] as const
       );
+      if (
+        args.enrollInSequences !== undefined &&
+        typeof args.enrollInSequences !== "boolean"
+      ) {
+        throw new Error(
+          "`enrollInSequences` must be a boolean when calling `create_subscriber_import`."
+        );
+      }
+      const enrollSequenceIds = parseOptionalEnrollSequenceIds(
+        "create_subscriber_import",
+        args
+      );
       result = await apiRequest(
         "POST",
         "/api/v1/subscribers/imports",
@@ -252,6 +296,7 @@ export async function handleSubscriberTools(
           ...(args.enrollInSequences !== undefined && {
             enrollInSequences: args.enrollInSequences,
           }),
+          ...(enrollSequenceIds !== undefined && { enrollSequenceIds }),
           ...(args.defaultPhoneCountry !== undefined && {
             defaultPhoneCountry: args.defaultPhoneCountry,
           }),
@@ -279,6 +324,40 @@ export async function handleSubscriberTools(
         "GET",
         `/api/v1/subscribers/imports/${encodeURIComponent(importId)}`,
         undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "preview_subscriber_sequences": {
+      const companyId = args.companyId as string | undefined;
+      const listIds = requireStringArray(
+        "preview_subscriber_sequences",
+        args,
+        "listIds"
+      );
+      if (listIds && listIds.length > 500) {
+        throw new Error(
+          "`listIds` accepts at most 500 list IDs when calling `preview_subscriber_sequences`."
+        );
+      }
+      const tags = requireStringArray(
+        "preview_subscriber_sequences",
+        args,
+        "tags"
+      );
+      if (tags && tags.length > 100) {
+        throw new Error(
+          "`tags` accepts at most 100 tags when calling `preview_subscriber_sequences`."
+        );
+      }
+      result = await apiRequest(
+        "POST",
+        "/api/v1/subscribers/sequences-preview",
+        {
+          ...(listIds !== undefined && { listIds }),
+          ...(tags !== undefined && { tags }),
+        },
         companyId
       );
       break;

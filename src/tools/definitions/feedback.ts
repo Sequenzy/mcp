@@ -4,7 +4,7 @@ export const feedbackToolDefinitions: Tool[] = [
   {
     name: "submit_feedback",
     description:
-      "Send product feedback about Sequenzy itself to the Sequenzy team, for use when the user asks to report feedback. The message is delivered to Sequenzy staff. A report needs only the reproduction details and resource IDs required to investigate; unrelated subscriber data, message content, credentials, raw API payloads, and debug data are not needed. This is not a channel for questions about the user's own account or data. Submitting feedback never changes account data.",
+      "Send product feedback about Sequenzy itself to the Sequenzy team. When a tool fails unexpectedly or a workflow the user needs is missing, offer to report it with submit_feedback and send it once the user agrees. The message is delivered to Sequenzy staff. Include only the reproduction details and resource IDs required to investigate; unrelated subscriber data, message content, credentials, raw API payloads, and debug data are not needed. This is not a channel for questions about the user's own account or data. Submitting feedback never changes account data.",
     inputSchema: {
       type: "object",
       properties: {

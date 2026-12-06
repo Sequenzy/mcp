@@ -17,6 +17,9 @@ export const READ_ONLY_TOOL_NAMES = new Set([
   "open_image_upload",
   "monitor_subscriber_import",
   "get_account",
+  "get_account_usage",
+  "get_workspace_brief",
+  "list_toolsets",
   "get_app_urls",
   "get_company",
   "get_sync_rules",
@@ -44,6 +47,7 @@ export const READ_ONLY_TOOL_NAMES = new Set([
   "get_tracking_domain",
   "get_tracking_settings",
   "get_frequency_cap",
+  "get_public_archive",
   "get_email_design_system",
   "get_design_md",
   "get_email_ai_style",
@@ -52,6 +56,7 @@ export const READ_ONLY_TOOL_NAMES = new Set([
   "get_integration_guide",
   "get_subscriber",
   "get_subscriber_import",
+  "preview_subscriber_sequences",
   "get_subscriber_operation",
   "list_subscriber_operations",
   "list_subscriber_notes",
@@ -232,6 +237,9 @@ export const MUTATING_TOOL_NAMES = new Set([
   "update_tracking_settings",
   "set_frequency_cap",
   "clear_frequency_cap",
+  "update_public_archive",
+  "publish_campaign_to_archive",
+  "unpublish_campaign_from_archive",
   "update_email_design_system",
   "update_design_md",
   "save_email_ai_style",
@@ -366,6 +374,7 @@ export const MUTATING_TOOL_NAMES = new Set([
   "save_campaign_audience_as_segment",
   "update_campaign",
   "schedule_campaign",
+  "send_campaign",
   "send_test_email",
   "send_test_sms",
   "share_campaign",
@@ -477,6 +486,7 @@ export const MUTATING_TOOL_NAMES = new Set([
   "delete_warehouse_sync",
   "run_warehouse_sync",
   "submit_feedback",
+  "call_toolset_tool",
   "remove_recipient_suppression",
 ]);
 
@@ -597,6 +607,10 @@ export const OPEN_WORLD_TOOL_NAMES = new Set([
   // All create a URL anyone with the link can open.
   "share_campaign",
   "share_template",
+  // Change what the public newsletter archive shows to anyone on the web.
+  "update_public_archive",
+  "publish_campaign_to_archive",
+  "unpublish_campaign_from_archive",
   "upload_image_asset",
   "crop_image_asset",
   "attach_product_file",
@@ -669,6 +683,7 @@ export const OPEN_WORLD_TOOL_NAMES = new Set([
   "send_sequence_test_email",
   "start_sequence_test_run",
   "schedule_campaign",
+  "send_campaign",
   "resume_campaign",
   "publish_landing_page",
   "connect_landing_page_domain",
@@ -765,7 +780,7 @@ export const OPEN_WORLD_TOOL_NAMES = new Set([
   "unshare_template",
   "upload_image_asset",
   "attach_product_file",
-  "submit_feedback",
+  "call_toolset_tool",
   "resume_sending",
   "update_template",
   "delete_template",
@@ -810,6 +825,8 @@ export const ADDITIVE_TOOL_NAMES = new Set([
   // deprecated no-op.
   "configure_sending_domain",
   "add_subscriber_note",
+  // Sends a message to the Sequenzy team without altering workspace state.
+  "submit_feedback",
   "upload_image_asset",
   "create_tag",
   "create_list",
@@ -825,6 +842,8 @@ export const ADDITIVE_TOOL_NAMES = new Set([
   "duplicate_campaign",
   "share_campaign",
   "share_template",
+  // Only adds the campaign to the archive; the issue URL is kept on repeat.
+  "publish_campaign_to_archive",
   "duplicate_popup",
   "create_landing_page",
   "duplicate_landing_page",
@@ -938,6 +957,8 @@ export const DESTRUCTIVE_TOOL_NAMES = new Set([
   // already passed around is permanently dead.
   "unshare_campaign",
   "unshare_template",
+  // Disabling takes every archive page offline.
+  "update_public_archive",
   // Hands the number back to the carrier - it cannot be recovered, and any
   // campaign/sequence step still pinned to it starts skipping instead of
   // sending.
@@ -951,7 +972,7 @@ export const DESTRUCTIVE_TOOL_NAMES = new Set([
   "reply_to_conversation",
   "invite_team_member",
   "test_webhook",
-  "submit_feedback",
+  "call_toolset_tool",
   "enroll_subscribers_in_sequence",
   "add_subscriber",
   "create_subscriber_import",
@@ -960,6 +981,7 @@ export const DESTRUCTIVE_TOOL_NAMES = new Set([
   "trigger_subscriber_events",
   "import_subscriber_events",
   "schedule_campaign",
+  "send_campaign",
   "resume_campaign",
   "enable_sequence",
   "resume_sequence_enrollments",
@@ -1067,6 +1089,11 @@ export const IDEMPOTENT_WRITE_TOOL_NAMES = new Set([
   "set_sequence_recurring_enrollment",
   // PATCH sets the given fields; repeating it changes nothing more.
   "update_in_app_placement",
+  // Publishing keeps the same issue URL; repeating any of these with the same
+  // input leaves the archive unchanged.
+  "update_public_archive",
+  "publish_campaign_to_archive",
+  "unpublish_campaign_from_archive",
 ]);
 
 export function getRequiredToolHints(toolName: string): RequiredToolHints {

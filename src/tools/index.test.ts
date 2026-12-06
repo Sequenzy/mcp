@@ -236,7 +236,12 @@ describe("MCP tool profiles", () => {
       expect(tool.inputSchema.required).toEqual(
         tools[index]?.inputSchema.required
       );
-      expect(tool.outputSchema).toEqual(tools[index]?.outputSchema);
+      expect(Object.keys(tool.outputSchema?.properties ?? {})).toEqual(
+        Object.keys(tools[index]?.outputSchema?.properties ?? {})
+      );
+      expect(tool.outputSchema?.required).toEqual(
+        tools[index]?.outputSchema?.required
+      );
     }
     const insertStep = standard.find(
       (tool) => tool.name === "insert_sequence_step"
@@ -245,9 +250,7 @@ describe("MCP tool profiles", () => {
       { type?: string; description?: string; items?: unknown } | undefined;
     expect(elseSteps?.type).toBe("array");
     expect(elseSteps?.items).toBeUndefined();
-    expect(elseSteps?.description).toContain(
-      "Same schema as `branches[].steps` in this tool."
-    );
+    expect(elseSteps?.description).toContain("Same schema as `");
     // Guards the collapse above: un-collapsing the repeated step schemas
     // adds about 100 KB. New tools grow the list, so this is not a hard cap
     // (includes the ten campaign variation tools, about 40 KB, the four
@@ -299,8 +302,10 @@ describe("MCP tool profiles", () => {
     // about 1 KB, and sequence-membership conditions on sequence editing tools,
     // about 2 KB, and field_changed trigger fields on create_sequence and
     // update_sequence, about 3 KB, submitTokenMode on the form and popup write
-    // tools, about 2 KB, and save_campaign_audience_as_segment, about 2 KB).
-    expect(JSON.stringify({ tools: standard }).length).toBeLessThan(1_810_000);
+    // tools, about 2 KB, and save_campaign_audience_as_segment, about 2 KB,
+    // and the four public newsletter archive tools plus the archive fields
+    // on campaign results, about 11 KB).
+    expect(JSON.stringify({ tools: standard }).length).toBeLessThan(1_821_000);
   });
 
   it("renames only on the OpenAI profile and keeps standard names", () => {
@@ -1469,6 +1474,86 @@ describe("read-only audit tools", () => {
       ],
       ["DELETE", "/api/v1/frequency-cap", undefined, "company_123"],
     ]);
+  });
+
+  it("gets and updates the public archive", async () => {
+    mockApiRequest
+      .mockResolvedValueOnce({
+        success: true,
+        publicArchive: {
+          enabled: false,
+          url: "https://sequenzy.com/lp/archive/company_123",
+          rssUrl: "https://sequenzy.com/lp/archive/company_123/rss.xml",
+        },
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        publicArchive: {
+          enabled: true,
+          url: "https://sequenzy.com/lp/archive/company_123",
+          rssUrl: "https://sequenzy.com/lp/archive/company_123/rss.xml",
+        },
+      });
+
+    const read = await handleToolCall("get_public_archive", {
+      companyId: "company_123",
+    });
+    const updated = await handleToolCall("update_public_archive", {
+      companyId: "company_123",
+      enabled: true,
+    });
+
+    expect(read.isError).toBeUndefined();
+    expect(read.structuredContent?.["publicArchive"]).toEqual({
+      enabled: false,
+      url: "https://sequenzy.com/lp/archive/company_123",
+      rssUrl: "https://sequenzy.com/lp/archive/company_123/rss.xml",
+    });
+    expect(updated.isError).toBeUndefined();
+    expect(updated.structuredContent?.["publicArchive"]).toEqual({
+      enabled: true,
+      url: "https://sequenzy.com/lp/archive/company_123",
+      rssUrl: "https://sequenzy.com/lp/archive/company_123/rss.xml",
+    });
+    expect(mockApiRequest.mock.calls.slice(-2)).toEqual([
+      ["GET", "/api/v1/public-archive", undefined, "company_123"],
+      ["PATCH", "/api/v1/public-archive", { enabled: true }, "company_123"],
+    ]);
+  });
+
+  it("disables the public archive", async () => {
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      publicArchive: {
+        enabled: false,
+        url: "https://sequenzy.com/lp/archive/company_123",
+        rssUrl: "https://sequenzy.com/lp/archive/company_123/rss.xml",
+      },
+    });
+
+    const result = await handleToolCall("update_public_archive", {
+      enabled: false,
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "PATCH",
+      "/api/v1/public-archive",
+      { enabled: false },
+      undefined
+    );
+  });
+
+  it("rejects a public archive update without boolean enabled", async () => {
+    const result = await handleToolCall("update_public_archive", {
+      companyId: "company_123",
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain(
+      "`enabled` must be true or false when calling `update_public_archive`."
+    );
+    expect(mockApiRequest).not.toHaveBeenCalled();
   });
 
   it("gets tracking settings", async () => {
@@ -3163,6 +3248,32 @@ describe("sending domain tools", () => {
     }
   );
 
+  it.each(["add_sending_domain", "add_website"])(
+    "%s forwards the sender name and mailbox only when given",
+    async (name) => {
+      const tool = tools.find((candidate) => candidate.name === name);
+      expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(
+        expect.arrayContaining(["fromName", "fromLocalPart"])
+      );
+      mockApiRequest.mockResolvedValueOnce({ success: true, website: {} });
+      await handleToolCall(name, {
+        domain: "mail.example.com",
+        fromName: "Nic from Acme",
+        fromLocalPart: "nic",
+      });
+      expect(mockApiRequest).toHaveBeenLastCalledWith(
+        "POST",
+        "/api/v1/websites",
+        {
+          domain: "mail.example.com",
+          fromName: "Nic from Acme",
+          fromLocalPart: "nic",
+        },
+        undefined
+      );
+    }
+  );
+
   it("routes configure_sending_domain to the website PATCH endpoint", async () => {
     const tool = tools.find(
       (candidate) => candidate.name === "configure_sending_domain"
@@ -3211,7 +3322,9 @@ describe("sending domain tools", () => {
   it("routes the company tracking domain tools", async () => {
     const setTool = tools.find((tool) => tool.name === "set_tracking_domain");
     expect(setTool?.inputSchema.type).toBe("object");
-    expect(setTool?.inputSchema.required).toEqual(["domain"]);
+    expect(setTool?.inputSchema.properties).toHaveProperty("domain");
+    expect(setTool?.inputSchema.properties).toHaveProperty("sendingDomain");
+    expect(setTool?.inputSchema.properties).toHaveProperty("useShared");
     // Replaces the company's current tracking domain.
     expect(setTool?.annotations).toMatchObject({
       readOnlyHint: false,
@@ -3299,6 +3412,72 @@ describe("sending domain tools", () => {
       "/api/v1/tracking-domain",
       undefined,
       undefined
+    );
+
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      sendingDomain: "nzopera.com",
+      trackingDomain: { ...trackingDomain, domain: "links.nzopera.com" },
+    });
+    await handleToolCall("get_tracking_domain", {
+      companyId: "company_123",
+      sendingDomain: "nzopera.com",
+    });
+    expect(mockApiRequest).toHaveBeenLastCalledWith(
+      "GET",
+      "/api/v1/tracking-domain?sendingDomain=nzopera.com",
+      undefined,
+      "company_123"
+    );
+
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      sendingDomain: "nzopera.com",
+      trackingDomain: null,
+    });
+    await handleToolCall("set_tracking_domain", {
+      companyId: "company_123",
+      sendingDomain: "nzopera.com",
+      useShared: true,
+    });
+    expect(mockApiRequest).toHaveBeenLastCalledWith(
+      "PUT",
+      "/api/v1/tracking-domain",
+      { sendingDomain: "nzopera.com", useShared: true },
+      "company_123"
+    );
+
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      verified: true,
+      trackingDomain: { ...trackingDomain, domain: "links.nzopera.com" },
+    });
+    await handleToolCall("verify_tracking_domain", {
+      companyId: "company_123",
+      sendingDomain: "nzopera.com",
+    });
+    expect(mockApiRequest).toHaveBeenLastCalledWith(
+      "POST",
+      "/api/v1/tracking-domain/verify",
+      { sendingDomain: "nzopera.com" },
+      "company_123"
+    );
+
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      removed: true,
+      sendingDomain: "nzopera.com",
+      trackingDomain: null,
+    });
+    await handleToolCall("remove_tracking_domain", {
+      companyId: "company_123",
+      sendingDomain: "nzopera.com",
+    });
+    expect(mockApiRequest).toHaveBeenLastCalledWith(
+      "DELETE",
+      "/api/v1/tracking-domain?sendingDomain=nzopera.com",
+      undefined,
+      "company_123"
     );
   });
 
@@ -12015,6 +12194,74 @@ describe("sequence inbound webhook tools", () => {
     );
     expect(mockApiRequest).not.toHaveBeenCalled();
   });
+
+  it("forwards emailFallbacks, eventNamePath, and eventNamePrefix and accepts richer branch field operators", async () => {
+    mockApiRequest.mockResolvedValue({ success: true, webhook: {} });
+    const whRes = await handleToolCall("configure_sequence_inbound_webhook", {
+      companyId: "comp_123",
+      sequenceId: "seq_123",
+      fieldMapping: {
+        email: "data.member.email",
+        emailFallbacks: ["data.email"],
+        eventNamePath: "event",
+        eventNamePrefix: "memberpress",
+        passthroughPayload: false,
+        properties: { action: "event" },
+      },
+    });
+    expect(whRes.isError).not.toBe(true);
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "PUT",
+      "/api/v1/sequences/seq_123/inbound-webhook",
+      {
+        fieldMapping: {
+          email: "data.member.email",
+          emailFallbacks: ["data.email"],
+          eventNamePath: "event",
+          eventNamePrefix: "memberpress",
+          passthroughPayload: false,
+          properties: { action: "event" },
+        },
+      },
+      "comp_123"
+    );
+
+    mockApiRequest.mockClear();
+    mockApiRequest.mockResolvedValue({ success: true });
+    const branchRes = await handleToolCall("insert_sequence_step", {
+      companyId: "comp_123",
+      sequenceId: "seq_123",
+      type: "logic_branch",
+      afterNodeId: "node_trigger",
+      allowEmptyPaths: true,
+      branches: [
+        {
+          id: "b1",
+          conditionType: "field_exists",
+          fieldName: "event.coupon",
+        },
+        {
+          id: "b2",
+          conditionType: "field_not_exists",
+          fieldName: "event.cancel_reason",
+        },
+        {
+          id: "b3",
+          conditionType: "field_one_of",
+          fieldName: "event.action",
+          fieldValue: "subscription-stopped, subscription-expired",
+        },
+        {
+          id: "b4",
+          conditionType: "field_not_equals",
+          fieldName: "event.status",
+          fieldValue: "active",
+        },
+      ],
+    });
+    expect(branchRes.isError).not.toBe(true);
+    expect(mockApiRequest).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("sequence enrollment pause tools", () => {
@@ -13804,6 +14051,90 @@ describe("campaign lifecycle tools", () => {
       "comp_123"
     );
     expect(result.structuredContent?.["revoked"]).toBe(true);
+  });
+
+  it("publishes a campaign to the public archive", async () => {
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      campaignId: "camp_123",
+      publicArchive: true,
+      archiveSlug: "spring-launch",
+      archiveUrl: "https://sequenzy.com/lp/archive/company_123/spring-launch",
+      archiveLive: false,
+    });
+
+    const result = await handleToolCall("publish_campaign_to_archive", {
+      companyId: "comp_123",
+      campaignId: "camp_123",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "POST",
+      "/api/v1/campaigns/camp_123/public-archive",
+      undefined,
+      "comp_123"
+    );
+    expect(result.structuredContent?.["archiveUrl"]).toBe(
+      "https://sequenzy.com/lp/archive/company_123/spring-launch"
+    );
+    expect(result.structuredContent?.["archiveLive"]).toBe(false);
+  });
+
+  it("unpublishes a campaign from the public archive", async () => {
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      campaignId: "camp_123",
+      publicArchive: false,
+      archiveSlug: "spring-launch",
+      archiveUrl: null,
+      archiveLive: false,
+    });
+
+    const result = await handleToolCall("unpublish_campaign_from_archive", {
+      companyId: "comp_123",
+      campaignId: "camp_123",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "DELETE",
+      "/api/v1/campaigns/camp_123/public-archive",
+      undefined,
+      "comp_123"
+    );
+    expect(result.structuredContent?.["publicArchive"]).toBe(false);
+    expect(result.structuredContent?.["archiveUrl"]).toBeNull();
+  });
+
+  it("requires campaignId when publishing to the archive", async () => {
+    for (const name of [
+      "publish_campaign_to_archive",
+      "unpublish_campaign_from_archive",
+    ]) {
+      const result = await handleToolCall(name, {});
+
+      expect(result.isError).toBe(true);
+      expect(result.content[0]?.text).toContain(
+        `\`campaignId\` is required when calling \`${name}\`.`
+      );
+    }
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
+
+  it("surfaces a non-email campaign rejection when publishing", async () => {
+    mockApiRequest.mockRejectedValueOnce(
+      new Error("Only email campaigns can be published to the archive.")
+    );
+
+    const result = await handleToolCall("publish_campaign_to_archive", {
+      campaignId: "camp_sms",
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain(
+      "Only email campaigns can be published to the archive."
+    );
   });
 
   it("requires campaignId when sharing a campaign", async () => {

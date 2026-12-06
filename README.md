@@ -644,6 +644,8 @@ sort options.
 | `get_frequency_cap`                  | Read the company frequency cap: most marketing emails per contact in a rolling window, or null when off.                                                                                                                                                                       |
 | `set_frequency_cap`                  | Set the company frequency cap (maxEmails per windowHours) that opted-in sequences respect.                                                                                                                                                                                     |
 | `clear_frequency_cap`                | Turn the company frequency cap off.                                                                                                                                                                                                                                            |
+| `get_public_archive`                 | Read whether the public newsletter archive is on, its URL (`/lp/archive/{companyId}`), and its RSS feed URL.                                                                                                                                                                   |
+| `update_public_archive`              | Turn the public newsletter archive on or off (`enabled: true` or `false`).                                                                                                                                                                                                       |
 | `get_account_health`                 | Read the account health report: settings, next run, the latest check's AI summary and stats, and open findings with recommendations, drafted fixes and your own feedback.                                                                                                                         |
 | `update_account_health_settings`     | Turn the weekly check (Mondays, 05:00 UTC) on or off and choose whether it drafts fixes. Who gets the findings is each person's `account_health` notification preference.                                                                                                      |
 | `run_account_health_check`           | Queue an account health check now (workspaces with more than 1,000 active subscribers that sent email in the last 14 days, one manual check per 10 minutes, and none for a day after a check that left findings open).                                                         |
@@ -825,16 +827,22 @@ For a new sending domain, call `add_sending_domain`, publish the DKIM, DMARC and
 bounce records it returns (see `website.bounceRecords` below), wait for DNS
 propagation, and then call `verify_sending_domain`. Optional `mailFromPrefix` (default `rp`) chooses the
 return-path subdomain when the domain is created; new domains also get a second return path, usually `<label>2` (`rp2` by default).
+Optional `fromName` and `fromLocalPart` set the name and the part before the @ of the sender created with the domain (default: the default sender's).
 Publish the names returned. New domains publish the return path (`rp` by default) as one CNAME (`website.bounceRecords.cnameRecord`), which also works
 where the DNS host blocks custom MX records; domains added earlier keep their
 SPF TXT and MX records. Verification checks SPF and MX through the CNAME, so
-either shape verifies. Tracked links use the company
-tracking domain, which every sending domain shares: the first domain creates it
-under itself (`links.<domain>`, or `trackingPrefix`) and returns its CNAME as
-`dnsRecords.trackingRecord`; `website.tracking` reports its status. It is
-optional and never blocks verification or sending: until it verifies, links use
-the shared Sequenzy domain. Use `get_tracking_domain`, `set_tracking_domain`, `verify_tracking_domain`
-and `remove_tracking_domain` to manage it; `configure_sending_domain` is
+either shape verifies. Tracked links use a custom tracking domain per root
+domain: the first sending domain creates the workspace tracking domain under
+itself (`links.<domain>`, or `trackingPrefix`), sending domains on the same root
+reuse that tracker by default, and sending domains on a different root get their
+own `links.<domain>` tracking domain so brands never leak into each other's
+links. Each domain's CNAME is returned as `dnsRecords.trackingRecord` and
+`website.tracking` reports its status. It is optional and never blocks
+verification or sending: until a domain's tracking domain verifies, its links
+use the shared Sequenzy domain (never another brand's tracker). Use
+`get_tracking_domain`, `set_tracking_domain`, `verify_tracking_domain` and
+`remove_tracking_domain` (with optional `sendingDomain` or `useShared` for
+per-domain overrides) to manage tracking domains; `configure_sending_domain` is
 deprecated. Publish the returned records instead of assuming a fixed provider
 or record count, using `website.bounceRecords` for the bounce subdomain (its
 `cnameRecord`, or `spf.record` and `mailFrom.mxRecord`, never both at the same
@@ -851,9 +859,9 @@ domain before upgrading its DNS records."). Call `upgrade_sending_domain_dns`
 for a recommended, optional one-time upgrade to the current per-domain CNAMEs
 (better deliverability and security) without removing it: publish the
 `dnsUpgrade.records` CNAMEs next to the current records and remove nothing,
-plus `dnsUpgrade.trackingRecord` while the tracking domain is not verified (a
-workspace without one gets `links.<domain>`, as a new domain does; it never
-holds up the switch).
+plus `dnsUpgrade.trackingRecord` while that domain's tracking domain is not
+verified (a workspace without one, or a multi-brand domain whose root has no
+tracking domain yet, gets `links.<domain>`; it never holds up the switch).
 About an hour after the required ones are visible on public DNS, the domain
 switches by itself (`verify_sending_domain` checks now but does not skip the
 wait). Sending is normally not interrupted at the switch; if that isn't
@@ -919,9 +927,10 @@ abandonment or price-drop settings. Timing values must be positive;
 
 | Tool                          | Description                                                                                                                                        |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `add_subscriber`              | Add one subscriber, including explicit `listIds`, with `subscribers:write`; status is creation-only.                                               |
-| `create_subscriber_import`    | Queue up to 5,000 full CRM records with an optional retry-safe `idempotencyKey`; enabled email-hygiene checks continue separately after ingestion. |
-| `get_subscriber_import`       | Read progress, row outcome counts, and failure summaries for a queued import.                                                                      |
+| `add_subscriber`               | Add one subscriber, including explicit `listIds` and optional `enrollSequenceIds`, with `subscribers:write`; status is creation-only.               |
+| `create_subscriber_import`     | Queue up to 5,000 full CRM records with optional `enrollSequenceIds` and retry-safe `idempotencyKey`; email-hygiene checks run separately.          |
+| `get_subscriber_import`        | Read progress, row outcome counts, and failure summaries for a queued import.                                                                       |
+| `preview_subscriber_sequences` | Read-only preview of active sequences that would start when adding a contact with the given `listIds` and `tags`; requires `sequences:read`.        |
 | `update_subscriber`           | Update native profile and phone fields, SMS consent, attributes, tags, or global status.                                                           |
 | `remove_subscriber`           | Unsubscribe while preserving suppression history, or permanently delete only with `hardDelete: true`.                                              |
 | `get_subscriber`              | Fetch subscriber details by email or external ID.                                                                                                  |
@@ -1394,6 +1403,10 @@ Use `get_sequence.sequence.emails[].abTest.variants` to discover sequence varian
 | `resume_campaign`                             | Resume a paused campaign, optionally spreading delivery over time.                                                                                                                                       |
 | `delete_campaign`                             | Delete a campaign.                                                                                                                                                                                       |
 | `duplicate_campaign`                          | Duplicate a campaign into a new draft.                                                                                                                                                                   |
+| `share_campaign`                              | Create or fetch the campaign's anonymized public view-in-browser link.                                                                                                                                   |
+| `unshare_campaign`                            | Revoke the campaign's public view-in-browser link; the old URL returns 404.                                                                                                                              |
+| `publish_campaign_to_archive`                 | Publish a sent email campaign to the public newsletter archive; listed while the archive is on.                                                                                                          |
+| `unpublish_campaign_from_archive`             | Remove a campaign from the public newsletter archive; republishing restores the same URL.                                                                                                                |
 | `resend_campaign_to_non_openers`              | Create a draft resend using live audience membership and hard opener exclusions that survive manual additions and repeated resends. Named `create_non_opener_resend_draft` on the OpenAI-reviewed route. |
 
 For older resend drafts missing `excludedCampaignOpenerIds`, use `resend_campaign_to_non_openers` on the original campaign to recreate the draft, then review its audience before scheduling.
@@ -2728,7 +2741,7 @@ refresh the company and confirm again. Repeating a completed rename is safe.
 
 Only the new `renameMatchingFooters: true` option additionally requires `emails:write`, `templates:write`, `campaigns:write`, `sequences:write`, `transactional:write` and `ab_tests:write`. Personal keys also require workspace owner or admin access. Ordinary company updates keep their existing permissions.
 
-Test delivery history: `list_email_sends` includes pending, successful and failed test attempts with `isTestEmail: true`; `get_email_send` retrieves their details.
+Test delivery history: `list_email_sends` includes pending, successful and failed test attempts with `isTestEmail: true` and captured sends (`deliver: false` or `*@sink.sequenzy.com`, filterable via `captured`) with `captured: true`; `get_email_send` retrieves their details including untracked `emailBody` and derived `emailText`.
 
 ### Cart design previews
 
@@ -2811,7 +2824,7 @@ back the template after an uncertain update before retrying its replacement.
 
 ### Building the interactive widgets
 
-Run `bun run build:app` after editing `ui/`. Commit `src/app-html.generated.ts` with the source changes. The self-contained HTML is embedded in the server bundle so hosted API deployments and standalone packages need no extra runtime assets. `bun run build` regenerates it automatically. Browser regression QA runs from the monorepo root with `bun test scripts/mcp-app.browser.test.ts` and uses local Chrome with a mocked MCP host.
+Run `bun run build:app` after editing `ui/`. Commit `src/app-html.generated.ts` with the source changes. The self-contained HTML is embedded in the server bundle so hosted API deployments and standalone packages need no extra runtime assets. `bun run build` regenerates it automatically.
 
 ### Capture submissions
 

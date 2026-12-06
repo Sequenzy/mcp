@@ -103,7 +103,7 @@ export function validateCreateTemplateContentArgs(
 const MAX_CAMPAIGN_RECIPIENT_LIMIT = 10_000_000;
 
 export function validateCampaignDeliveryPacingArgs(
-  toolName: "update_campaign" | "schedule_campaign",
+  toolName: "update_campaign" | "schedule_campaign" | "send_campaign",
   args: Record<string, unknown>
 ): void {
   if (
@@ -139,6 +139,50 @@ export function validateCampaignDeliveryPacingArgs(
     throw new Error(
       `\`maxRecipients\` must be an integer between 1 and 10,000,000, or null to remove the limit, when calling \`${toolName}\`.`
     );
+  }
+}
+
+export function validateSendCampaignArgs(args: Record<string, unknown>): void {
+  if (optionalString(args, "campaignId") === undefined) {
+    throw new Error("`campaignId` is required when calling `send_campaign`.");
+  }
+
+  if (args.targetLists !== undefined && !isRecord(args.targetLists)) {
+    throw new Error(
+      "`targetLists` must be an object when calling `send_campaign`."
+    );
+  }
+
+  if (args.listIds !== undefined && args.targetLists !== undefined) {
+    throw new Error(
+      "Provide either `listIds` or `targetLists` when calling `send_campaign`, not both."
+    );
+  }
+
+  if (
+    args.listIds !== undefined &&
+    (!Array.isArray(args.listIds) ||
+      args.listIds.length === 0 ||
+      args.listIds.some((listId) => typeof listId !== "string"))
+  ) {
+    throw new Error(
+      "`listIds` must be a non-empty array of list ID strings when calling `send_campaign`."
+    );
+  }
+
+  validateCampaignDeliveryPacingArgs("send_campaign", args);
+
+  if (args.spreadOverHours !== undefined && args.spreadOverHours !== null) {
+    if (
+      typeof args.spreadOverHours !== "number" ||
+      !Number.isInteger(args.spreadOverHours) ||
+      args.spreadOverHours < 1 ||
+      args.spreadOverHours > 72
+    ) {
+      throw new Error(
+        "`spreadOverHours` must be an integer between 1 and 72 when calling `send_campaign`."
+      );
+    }
   }
 }
 
@@ -435,9 +479,13 @@ export const sequencePathStepConfigSchema = {
         "event_received",
         "link_clicked",
         "field_equals",
+        "field_not_equals",
         "field_contains",
         "field_greater_than",
         "field_less_than",
+        "field_exists",
+        "field_not_exists",
+        "field_one_of",
         "has_phone",
         "sms_subscribed",
         "has_push_device",
@@ -949,9 +997,13 @@ export const sequenceBranchConditionSchema = {
         "event_received",
         "link_clicked",
         "field_equals",
+        "field_not_equals",
         "field_contains",
         "field_greater_than",
         "field_less_than",
+        "field_exists",
+        "field_not_exists",
+        "field_one_of",
         "has_phone",
         "sms_subscribed",
         "has_push_device",

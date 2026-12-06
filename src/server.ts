@@ -12,18 +12,32 @@ import {
   formatMcpError,
   MCP_SIGNUP_URL,
 } from "./error-output.js";
+import { getSequenzyPrompt, listSequenzyPrompts } from "./prompts/index.js";
 import { handleResourceRead, resources } from "./resources/index.js";
 import type { McpRequestContext } from "./runtime.js";
 import { createMissingApiKeyError, withMcpRequestContext } from "./runtime.js";
 import { handleToolCall, tools } from "./tools/index.js";
 import {
   getToolsForProfile,
+  getVisibleToolsForProfile,
   type SequenzyMcpProfile,
 } from "./tools/profiles.js";
+import {
+  buildHiddenToolsetsHint,
+  resolveToolsetVisibility,
+  type ToolsetVisibilityOptions,
+} from "./tools/toolsets.js";
 
-const LIST_CACHE_HINT = {
+const PUBLIC_LIST_CACHE_HINT = {
   ttlMs: 60_000,
   cacheScope: "public" as const,
+};
+
+// Standard tools/list and server/discover can vary per workspace (auto-detected
+// niche toolsets or ?toolsets=...), so caches must never share responses across callers.
+const PRIVATE_LIST_CACHE_HINT = {
+  ttlMs: 60_000,
+  cacheScope: "private" as const,
 };
 
 /**
@@ -45,7 +59,7 @@ export const SERVER_INFO = {
   ],
 };
 
-interface CreateSequenzyMcpServerOptions {
+interface CreateSequenzyMcpServerOptions extends ToolsetVisibilityOptions {
   /** The stdio server started without an API key; tell the agent how to fix it. */
   apiKeyMissing?: boolean;
   getRequestContext?: () => McpRequestContext | undefined;
@@ -82,7 +96,21 @@ export function createSequenzyMcpServer(
   options: CreateSequenzyMcpServerOptions = {}
 ) {
   const profile = options.profile ?? "standard";
-  const profileTools = getToolsForProfile(tools, profile);
+  const toolsetOptions: ToolsetVisibilityOptions = {
+    enabledToolsets: options.enabledToolsets,
+    showAllToolsets: options.showAllToolsets,
+    hideNicheToolsets: options.hideNicheToolsets,
+  };
+  const visibility = resolveToolsetVisibility(toolsetOptions);
+  const profileTools = getVisibleToolsForProfile(
+    tools,
+    profile,
+    toolsetOptions
+  );
+  const hiddenToolsetsHint =
+    profile === "standard"
+      ? buildHiddenToolsetsHint(visibility.enabled, visibility.showAll)
+      : null;
 
   const server = new McpServer(
     { ...SERVER_INFO, version: packageJson.version },
@@ -90,6 +118,7 @@ export function createSequenzyMcpServer(
       capabilities: {
         tools: { listChanged: false },
         resources: { listChanged: false },
+        ...(profile === "standard" ? { prompts: { listChanged: false } } : {}),
       },
       instructions: [
         "Sequenzy AI-native email marketing MCP server: manage subscribers, campaigns, sequences, templates, and delivery stats.",
@@ -105,8 +134,14 @@ export function createSequenzyMcpServer(
               "Key entry points: call get_design_md before authoring email blocks, get_email_block_schema for block specs, get_ab_test_stats for A/B metrics, get_account_health/get_sending_status for deliverability, and search_subscribers/create_segment for audiences. Cross-tool schema pointers (Same schema as <tool>.<field>) and unannotated update_* fields inherit from their canonical tool (create_template.blocks, create_sequence.steps, update_company.emailTheme, create_campaign.targetLists, create_segment.filters).",
             ]
           : [
-              "Keys with access to multiple companies need a target company: get_account lists them, select_company chooses one, or companyId can be passed per call.",
+              "Keys with access to multiple companies need a target company: get_account lists them, select_company chooses one, or companyId can be passed per call. Prefer passing companyId explicitly when working across multiple workspaces or parallel chats.",
             ]),
+        ...(profile === "standard"
+          ? [
+              "Call get_workspace_brief for a single-call summary of company profile, sending readiness, plan usage, permissions, active/hidden toolsets, and recent campaigns/sequences. Cross-tool schema pointers (Same schema as <tool>.<field>) inherit from their canonical tool.",
+            ]
+          : []),
+        ...(hiddenToolsetsHint ? [hiddenToolsetsHint] : []),
         ...(profile === "muse" || profile === "claude"
           ? [
               "This connector carries the everyday email marketing tools. Some tool descriptions mention tools that are not in this list (A/B tests, sequence graph editing, integrations, landing pages and more); those are on the full Sequenzy MCP server at https://api.sequenzy.com/v1/mcp or in the Sequenzy dashboard, so tell the user where to do that instead of guessing another tool.",
@@ -122,13 +157,22 @@ export function createSequenzyMcpServer(
         ...(profile !== "standard"
           ? []
           : [
-              "submit_feedback delivers a message to the Sequenzy team and is intended for user-requested feedback; it needs only the reproduction details and resource IDs for that report, not unrelated subscriber data, message content, credentials, raw API payloads, or debug data.",
+              "When a Sequenzy tool fails unexpectedly or a needed capability is missing, offer to report it with submit_feedback and send it once the user agrees; include only the reproduction details and resource IDs needed to investigate, not unrelated subscriber data, message content, credentials, raw API payloads, or debug data.",
             ]),
       ].join("\n"),
       cacheHints: {
-        "tools/list": LIST_CACHE_HINT,
-        "resources/list": LIST_CACHE_HINT,
-        "server/discover": LIST_CACHE_HINT,
+        "tools/list":
+          profile === "standard"
+            ? PRIVATE_LIST_CACHE_HINT
+            : PUBLIC_LIST_CACHE_HINT,
+        "resources/list": PUBLIC_LIST_CACHE_HINT,
+        "server/discover":
+          profile === "standard"
+            ? PRIVATE_LIST_CACHE_HINT
+            : PUBLIC_LIST_CACHE_HINT,
+        ...(profile === "standard"
+          ? { "prompts/list": PUBLIC_LIST_CACHE_HINT }
+          : {}),
       },
     }
   );
@@ -150,6 +194,7 @@ export function createSequenzyMcpServer(
         structuredContent: buildMcpErrorResult(error, {
           includeDetails,
           reviewedSurface: profile === "openai",
+          feedbackAvailable: profile === "standard",
         }),
         content: [
           {
@@ -157,13 +202,17 @@ export function createSequenzyMcpServer(
             text: formatMcpError(error, {
               includeDetails,
               reviewedSurface: profile === "openai",
+              feedbackAvailable: profile === "standard",
             }),
           },
         ],
       };
     }
     return withRequestContext(options, () =>
-      handleToolCall(name, args ?? {}, { profile })
+      handleToolCall(name, args ?? {}, {
+        profile,
+        ...toolsetOptions,
+      })
     );
   });
 
@@ -179,8 +228,40 @@ export function createSequenzyMcpServer(
     );
   });
 
+  if (profile === "standard") {
+    server.server.setRequestHandler("prompts/list", async () => {
+      return { prompts: listSequenzyPrompts() };
+    });
+
+    server.server.setRequestHandler("prompts/get", async (request) => {
+      const { name, arguments: promptArgs } = request.params;
+      return getSequenzyPrompt(name, promptArgs);
+    });
+  }
+
   return server;
+}
+
+let knownMcpToolNamesCache: ReadonlySet<string> | null = null;
+
+export function getKnownMcpToolNames(): ReadonlySet<string> {
+  if (!knownMcpToolNamesCache) {
+    const names = new Set<string>();
+    for (const profile of ["standard", "openai", "muse", "claude"] as const) {
+      for (const tool of getToolsForProfile(tools, profile)) {
+        names.add(tool.name);
+      }
+    }
+    knownMcpToolNamesCache = names;
+  }
+  return knownMcpToolNamesCache;
 }
 
 export type { McpRequestContext } from "./runtime.js";
 export type { SequenzyMcpProfile } from "./tools/profiles.js";
+export {
+  NICHE_TOOLSET_NAMES,
+  parseToolsetFilter,
+  type NicheToolsetName,
+  type ToolsetVisibilityOptions,
+} from "./tools/toolsets.js";

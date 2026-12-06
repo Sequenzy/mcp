@@ -1276,9 +1276,13 @@ export const sequenceEditingToolDefinitions: Tool[] = [
             "event_received",
             "link_clicked",
             "field_equals",
+            "field_not_equals",
             "field_contains",
             "field_greater_than",
             "field_less_than",
+            "field_exists",
+            "field_not_exists",
+            "field_one_of",
             "has_phone",
             "sms_subscribed",
             "has_push_device",
@@ -1293,9 +1297,13 @@ export const sequenceEditingToolDefinitions: Tool[] = [
         fieldName: {
           type: "string",
           description:
-            "Contact attribute for field_* conditions, e.g. plan. In a workspace with Organizations, organization.<field> (organization.plan, organization.role) reads the contact's primary organization.",
+            "Field for field_* conditions: contact attribute (e.g. plan), trigger event data (event.<path>, e.g. event.action), or primary organization attribute (organization.<field>) when Organizations are enabled.",
         },
-        fieldValue: { type: "string" },
+        fieldValue: {
+          type: "string",
+          description:
+            "Comparison value for field_* conditions. Omit for field_exists and field_not_exists. For field_one_of, pass comma-separated values.",
+        },
         delay: sequenceDelaySchema,
         delayMs: {
           type: "number",

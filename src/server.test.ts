@@ -408,4 +408,73 @@ describe("stdio server started without an API key", () => {
       await server.close();
     }
   });
+
+  it("forwards deliver: false on send_email and captured=true on list_email_sends", async () => {
+    process.env["SEQUENZY_API_KEY"] = "seq_user_test_key";
+    const capturedCalls: Array<{
+      url: string;
+      method: string;
+      body: string | null;
+    }> = [];
+    globalThis.fetch = (async (
+      input: string | URL | Request,
+      init?: RequestInit
+    ) => {
+      const request = new Request(input as never, init);
+      const body =
+        request.method === "POST" ? await request.clone().text() : null;
+      capturedCalls.push({
+        url: request.url,
+        method: request.method,
+        body,
+      });
+      if (request.url.includes("/transactional/send")) {
+        return Response.json({
+          success: true,
+          emailSendId: "send_cap_mcp",
+          captured: true,
+        });
+      }
+      return Response.json({
+        success: true,
+        emailSends: [{ id: "send_cap_mcp", captured: true }],
+      });
+    }) as unknown as typeof fetch;
+
+    const { client, server } = await connectStdioShapedClient();
+    try {
+      await client.callTool({
+        name: "send_email",
+        arguments: {
+          to: "ci@example.com",
+          subject: "Code",
+          html: "<p>123456</p>",
+          deliver: false,
+        },
+      });
+      await client.callTool({
+        name: "list_email_sends",
+        arguments: {
+          captured: true,
+        },
+      });
+
+      const sendCall = capturedCalls.find((c) =>
+        c.url.includes("/transactional/send")
+      );
+      expect(sendCall?.method).toBe("POST");
+      expect(JSON.parse(sendCall?.body ?? "{}")).toMatchObject({
+        to: "ci@example.com",
+        deliver: false,
+      });
+
+      const listCall = capturedCalls.find((c) =>
+        c.url.includes("/email-sends")
+      );
+      expect(listCall?.url).toContain("captured=true");
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
 });

@@ -116,6 +116,22 @@ export const OPENAI_JUSTIFICATIONS_PART_4: Readonly<
     openWorld:
       "Breaks a public URL that people outside the workspace may already hold, so it changes what the public can access.",
   },
+  publish_campaign_to_archive: {
+    readOnly:
+      "Sets the campaign's public archive flag and assigns its issue URL segment on first publish (POST /campaigns/:id/public-archive).",
+    destructive:
+      "Additive: it only adds the campaign to the archive, keeps the same URL on repeat calls, and never edits or sends the campaign.",
+    openWorld:
+      "Open world: once the campaign is sent and the archive is on, its email content is a public web page anyone can open without signing in.",
+  },
+  unpublish_campaign_from_archive: {
+    readOnly:
+      "Clears the campaign's public archive flag (DELETE /campaigns/:id/public-archive); the issue URL segment is kept.",
+    destructive:
+      "Destructive: the issue's public archive page goes offline within about a minute (CDN cache). Publishing again restores the same URL.",
+    openWorld:
+      "Open world: it removes a public page that people outside the workspace may have bookmarked or shared.",
+  },
   list_email_sends: {
     readOnly:
       "Lists stored delivery rows (recipient, status, timestamps) from the last 14 days with filters via GET /api/v1/email-sends; writes nothing.",

@@ -35,11 +35,33 @@ export const sequenceInboundWebhookToolDefinitions: Tool[] = [
           type: "object",
           properties: {
             email: { type: "string" },
+            emailFallbacks: {
+              type: "array",
+              items: { type: "string" },
+              maxItems: 5,
+              description:
+                "Optional fallback dot-paths tried in order when the primary email path is missing or invalid.",
+            },
             firstName: { type: "string" },
             lastName: { type: "string" },
             properties: {
               type: "object",
               additionalProperties: { type: "string" },
+            },
+            eventNamePath: {
+              type: "string",
+              description:
+                "Optional payload dot-path whose scalar value derives the emitted event name (<prefix>.<value>).",
+            },
+            eventNamePrefix: {
+              type: "string",
+              description:
+                "Optional prefix for derived event names. Defaults to the webhook's base eventName.",
+            },
+            passthroughPayload: {
+              type: "boolean",
+              description:
+                "When true (default when omitted), sanitized payload fields up to 4 segments deep and 16 KiB are passed through as trigger data alongside any explicit properties aliases. Set false to forward only mapped properties.",
             },
           },
           required: ["email"],

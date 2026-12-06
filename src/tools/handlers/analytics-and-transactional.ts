@@ -436,6 +436,16 @@ export async function handleAnalyticsAndTransactionalTools(
         }
       }
 
+      let deliver: boolean | undefined;
+      if (args.deliver !== undefined) {
+        if (typeof args.deliver !== "boolean") {
+          throw new Error(
+            "`deliver` must be a boolean when calling `send_email`."
+          );
+        }
+        deliver = args.deliver;
+      }
+
       const sendBody = Object.fromEntries(
         Object.entries({
           to,
@@ -457,6 +467,7 @@ export async function handleAnalyticsAndTransactionalTools(
           attachments,
           trackingSettings,
           headers,
+          deliver,
         }).filter(([, value]) => value !== undefined)
       );
 

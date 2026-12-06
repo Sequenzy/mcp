@@ -37,6 +37,7 @@ export const MUSE_TOOL_NAMES = [
   "trigger_subscriber_events",
   "create_subscriber_import",
   "get_subscriber_import",
+  "preview_subscriber_sequences",
   "list_lists",
   "create_list",
   "add_subscribers_to_list",

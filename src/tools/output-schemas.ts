@@ -335,6 +335,28 @@ export const outputPropertiesByToolName: Record<
   list_subscriber_operations: {
     operations: { type: "array", items: subscriberOperationOutputProperty },
   },
+  get_account_usage: {
+    usage: objectOutputProperty(
+      "Workspace plan tier, monthly email quota and remaining allowance, email credits balance, subscriber limit, SMS credit balance, and email-limit pause state."
+    ),
+  },
+  get_workspace_brief: {
+    brief: objectOutputProperty(
+      "Single-call workspace orientation summary: company profile, sending domain status, plan usage, API key permissions, accessible workspaces, active vs. hidden niche toolsets, audience/campaign/sequence summaries, and any scope-gated sections in unavailable."
+    ),
+  },
+  list_toolsets: {
+    toolsets: arrayOutputProperty(
+      "Optional niche toolsets with id, title, description, enabled status, toolCount, toolNames, and (when includeSchemas is true) tools."
+    ),
+    showAll: booleanOutputProperty(
+      "True when all optional niche toolsets are advertised in tools/list."
+    ),
+    howToUse: stringOutputProperty(
+      "Guidance on invoking hidden niche tools via call_toolset_tool or enabling them in tools/list."
+    ),
+  },
+  call_toolset_tool: {},
   get_account: {
     account: resourceOutputProperty("account"),
     companies: resourceListOutputProperty("company"),
@@ -1179,6 +1201,16 @@ export const outputPropertiesByToolName: Record<
   clear_frequency_cap: {
     frequencyCap: nullableObjectOutputProperty("Always null: no cap is set."),
   },
+  get_public_archive: {
+    publicArchive: objectOutputProperty(
+      "Archive settings: enabled (boolean), url (the public archive home page at /lp/archive/{companyId}) and rssUrl (RSS feed URL)."
+    ),
+  },
+  update_public_archive: {
+    publicArchive: objectOutputProperty(
+      "The saved archive settings: enabled, url and rssUrl, in the same shape as get_public_archive."
+    ),
+  },
   get_tracking_settings: {
     tracking: objectOutputProperty(
       "Account-wide open/click flags, transactionalOpenTrackingEnabled and transactionalClickTrackingEnabled defaults for Transactional API sends, unsubscribe tracking, the opt-in strictBotFilteringEnabled bot-detection flag, emailContentStorageEnabled (false: no stored email content or subjects, and no IP address, user agent or country on opens and clicks), plus the default attribution window in hours."
@@ -1232,13 +1264,25 @@ export const outputPropertiesByToolName: Record<
   },
   get_tracking_domain: {
     trackingDomain: nullableObjectOutputProperty(
-      "Company tracking domain {domain, status, active, everVerified, sslStatus, verifiedAt, lastCheckedAt, error, cnameRecord}, or null when links use the shared Sequenzy tracking domain. active is true once it verifies and links use it."
+      "Default or requested sending domain's tracking domain {domain, status, active, everVerified, sslStatus, verifiedAt, lastCheckedAt, error, cnameRecord}, or null when links use the shared Sequenzy tracking domain."
     ),
+    trackingDomains: {
+      type: "array",
+      description:
+        "All active custom tracking domains configured in the workspace.",
+      items: objectOutputProperty("Workspace custom tracking domain."),
+    },
+    sendingDomains: {
+      type: "array",
+      description:
+        "Per-sending-domain tracking assignments ({domain, trackingDomain}).",
+      items: objectOutputProperty("Sending domain tracking assignment."),
+    },
   },
   set_tracking_domain: {
     message: messageOutputProperty,
     trackingDomain: nullableObjectOutputProperty(
-      "Company tracking domain {domain, status, active, everVerified, sslStatus, verifiedAt, lastCheckedAt, error, cnameRecord}. Publish cnameRecord; active is true once it verifies and links use it."
+      "Updated tracking domain {domain, status, active, everVerified, sslStatus, verifiedAt, lastCheckedAt, error, cnameRecord}, or null when switched to shared."
     ),
   },
   verify_tracking_domain: {
@@ -1293,6 +1337,9 @@ export const outputPropertiesByToolName: Record<
   },
   add_subscriber: {
     subscriber: resourceOutputProperty("subscriber"),
+    sequencesStarted: arrayOutputProperty(
+      "Sequences that started an enrollment during this call, each with id and name."
+    ),
     ...sequenceTriggerOutputProperties,
   },
   create_subscriber_import: {
@@ -1303,6 +1350,11 @@ export const outputPropertiesByToolName: Record<
   },
   get_subscriber_import: {
     import: objectOutputProperty(SUBSCRIBER_IMPORT_HINT),
+  },
+  preview_subscriber_sequences: {
+    sequences: arrayOutputProperty(
+      "Active sequences that would start for a newly added contact with the given lists and tags, each with id, name, and trigger."
+    ),
   },
   update_subscriber: {
     subscriber: resourceOutputProperty("subscriber"),
@@ -2020,7 +2072,7 @@ export const outputPropertiesByToolName: Record<
   },
   list_campaigns: {
     campaigns: arrayOutputProperty(
-      `List of campaign records returned by Sequenzy. hasAudience indicates an explicit audience configuration, not an eligible recipient count. ${campaignStoOutputHint}`
+      `List of campaign records returned by Sequenzy. hasAudience indicates an explicit audience configuration, not an eligible recipient count. publicArchive, archiveUrl and archiveLive report public newsletter archive state. ${campaignStoOutputHint}`
     ),
     pagination: objectOutputProperty(
       "Campaign page window: `limit`, `offset`, `count` returned in this page, `total` matching the filters, and `hasMore`. Keep calling with an advanced `offset` while `hasMore` is true to enumerate every campaign."
@@ -2028,7 +2080,7 @@ export const outputPropertiesByToolName: Record<
   },
   get_campaign: {
     campaign: objectOutputProperty(
-      `The campaign record returned by Sequenzy. ${campaignStoOutputHint}`
+      `The campaign record returned by Sequenzy. publicArchive (published to the public newsletter archive), archiveUrl (where it is or will be listed, null while unpublished) and archiveLive (listed now). ${campaignStoOutputHint}`
     ),
   },
   get_campaign_audience: {
@@ -2111,6 +2163,12 @@ export const outputPropertiesByToolName: Record<
     campaign: resourceOutputProperty("campaign"),
     scheduledAt: stringOutputProperty("Scheduled send timestamp."),
   },
+  send_campaign: {
+    campaign: resourceOutputProperty("campaign"),
+    scheduledAt: stringOutputProperty("Immediate send timestamp."),
+    jobId: stringOutputProperty("Queued delivery job ID when not held."),
+    previewUrl: stringOutputProperty("Dashboard review preview URL."),
+  },
   unschedule_campaign: {
     campaign: resourceOutputProperty("draft campaign"),
   },
@@ -2140,6 +2198,32 @@ export const outputPropertiesByToolName: Record<
     revoked: booleanOutputProperty(
       "False when the campaign had no active public link."
     ),
+  },
+  publish_campaign_to_archive: {
+    campaignId: stringOutputProperty("Campaign ID."),
+    publicArchive: booleanOutputProperty(
+      "True: the campaign is published to the public archive."
+    ),
+    archiveSlug: nullableStringOutputProperty(
+      "The issue's URL segment in the archive. Kept after unpublishing so republishing restores the URL."
+    ),
+    archiveUrl: nullableStringOutputProperty(
+      "Where the issue is or will be listed."
+    ),
+    archiveLive: booleanOutputProperty(
+      "True when the issue is listed: the archive is enabled and the campaign is a sent email campaign. False for a draft or scheduled campaign, or while the archive is off."
+    ),
+  },
+  unpublish_campaign_from_archive: {
+    campaignId: stringOutputProperty("Campaign ID."),
+    publicArchive: booleanOutputProperty(
+      "False: the campaign is no longer published."
+    ),
+    archiveSlug: nullableStringOutputProperty(
+      "The issue's URL segment in the archive. Kept after unpublishing so republishing restores the URL."
+    ),
+    archiveUrl: nullableStringOutputProperty("Always null after unpublishing."),
+    archiveLive: booleanOutputProperty("Always false after unpublishing."),
   },
   share_template: {
     shareUrl: stringOutputProperty(

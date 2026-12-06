@@ -161,6 +161,13 @@ export const OPENAI_JUSTIFICATIONS_PART_2: Readonly<
     openWorld:
       "Reads the import record from the company's own Sequenzy data only.",
   },
+  preview_subscriber_sequences: {
+    readOnly:
+      "Strictly a read: evaluates which active sequences would start for a new contact with the given lists and tags without writing anything.",
+    destructive: "Read-only, so nothing can be deleted, overwritten or sent.",
+    openWorld:
+      "Reads sequence triggers and list metadata from the company's own Sequenzy data only.",
+  },
   update_subscriber: {
     readOnly:
       "Writes data: patches an existing contact's names, phone, SMS consent, status, custom attributes and tags.",

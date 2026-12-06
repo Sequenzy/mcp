@@ -318,7 +318,8 @@ function prepareSupersetCollapses(tools: readonly Tool[]): Tool[] {
  */
 export function collapseRepeatedSchemasAcrossTools(
   tools: readonly Tool[],
-  minStructuralLength = 180
+  minStructuralLength = 180,
+  options?: { includeOutputSchemas?: boolean }
 ): Tool[] {
   // Collapse explicit superset/nullable schemas first so later tools cannot
   // record references pointing inside subtrees about to be replaced.
@@ -328,50 +329,74 @@ export function collapseRepeatedSchemasAcrossTools(
     .sort((a, b) => a.rank - b.rank || a.index - b.index);
 
   const firstPathByShape = new Map<string, string>();
+  const firstOutputPathByShape = new Map<string, string>();
   const collapsed = new Array<Tool>(prepared.length);
 
   for (const { index } of order) {
     const tool = prepared[index];
     if (!tool) continue;
-    const visit = (node: unknown, path: string): unknown => {
-      if (Array.isArray(node)) return node.map((item) => visit(item, path));
-      if (!isSchemaObject(node)) return node;
+    const collapseTree = (
+      schema: JsonSchemaObject,
+      seenShapes: Map<string, string>,
+      rootLabel: string
+    ): JsonSchemaObject => {
+      const visit = (node: unknown, path: string): unknown => {
+        if (Array.isArray(node)) return node.map((item) => visit(item, path));
+        if (!isSchemaObject(node)) return node;
 
-      if (path.includes(".") && isContainerSchema(node)) {
-        const structure = JSON.stringify(stripDescriptions(node));
-        if (structure.length >= minStructuralLength) {
-          const first = firstPathByShape.get(structure);
-          if (first) {
-            const reference = first.startsWith(`${tool.name}.`)
-              ? `Same schema as \`${first.slice(tool.name.length + 1)}\` in this tool.`
-              : `Same schema as \`${first}\`.`;
-            return collapsedContainer(node, reference);
+        if (path !== rootLabel && isContainerSchema(node)) {
+          const structure = JSON.stringify(stripDescriptions(node));
+          if (structure.length >= minStructuralLength) {
+            const first = seenShapes.get(structure);
+            if (first) {
+              const reference = first.startsWith(`${rootLabel}.`)
+                ? `Same schema as \`${first.slice(rootLabel.length + 1)}\` in this tool.`
+                : `Same schema as \`${first}\`.`;
+              return collapsedContainer(node, reference);
+            }
+            seenShapes.set(structure, path);
           }
-          firstPathByShape.set(structure, path);
         }
-      }
 
-      return Object.fromEntries(
-        Object.entries(node).map(([key, value]) => {
-          if (key === "properties" && isSchemaObject(value)) {
-            return [
-              key,
-              Object.fromEntries(
-                Object.entries(value).map(([propName, child]) => [
-                  propName,
-                  visit(child, `${path}.${propName}`),
-                ])
-              ),
-            ];
-          }
-          return [key, visit(value, key === "items" ? `${path}[]` : path)];
-        })
-      );
+        return Object.fromEntries(
+          Object.entries(node).map(([key, value]) => {
+            if (key === "properties" && isSchemaObject(value)) {
+              return [
+                key,
+                Object.fromEntries(
+                  Object.entries(value).map(([propName, child]) => [
+                    propName,
+                    visit(child, `${path}.${propName}`),
+                  ])
+                ),
+              ];
+            }
+            return [key, visit(value, key === "items" ? `${path}[]` : path)];
+          })
+        );
+      };
+
+      return visit(schema, rootLabel) as JsonSchemaObject;
     };
+
+    const nextInputSchema = collapseTree(
+      tool.inputSchema,
+      firstPathByShape,
+      tool.name
+    ) as Tool["inputSchema"];
+    const nextOutputSchema =
+      options?.includeOutputSchemas && tool.outputSchema
+        ? (collapseTree(
+            tool.outputSchema,
+            firstOutputPathByShape,
+            `${tool.name}.output`
+          ) as Tool["outputSchema"])
+        : tool.outputSchema;
 
     collapsed[index] = {
       ...tool,
-      inputSchema: visit(tool.inputSchema, tool.name) as Tool["inputSchema"],
+      inputSchema: nextInputSchema,
+      ...(nextOutputSchema ? { outputSchema: nextOutputSchema } : {}),
     };
   }
 

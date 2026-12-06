@@ -405,6 +405,10 @@ interface FormatMcpErrorOptions {
    * tools and a fixed tool list, so hints must not point at either.
    */
   reviewedSurface?: boolean;
+  /**
+   * True on the standard profile where `submit_feedback` is available.
+   */
+  feedbackAvailable?: boolean;
 }
 
 export function formatMcpError(
@@ -479,6 +483,9 @@ export function buildMcpErrorResult(
       docsUrl: descriptor.docsUrl,
       ...(error instanceof McpApiError && error.retryAfterSeconds !== undefined
         ? { retryAfterSeconds: error.retryAfterSeconds }
+        : {}),
+      ...(!options.reviewedSurface && options.feedbackAvailable
+        ? { feedbackAvailable: true }
         : {}),
     },
   };

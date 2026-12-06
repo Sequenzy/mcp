@@ -21,15 +21,24 @@ import {
   withOpenAiDefaultArguments,
 } from "./openai-profile.js";
 import type { SequenzyToolCallResult } from "./output-schemas.js";
-import { getProfileToolByName, type SequenzyMcpProfile } from "./profiles.js";
+import {
+  getProfileToolByName,
+  getToolsForProfile,
+  type SequenzyMcpProfile,
+} from "./profiles.js";
 import { addRawHtmlWarning } from "./raw-html-warning.js";
+import {
+  NICHE_TOOLSETS,
+  resolveToolsetVisibility,
+  type ToolsetVisibilityOptions,
+} from "./toolsets.js";
 import { assertKnownToolArguments } from "./unknown-arguments.js";
 
 export const tools: Tool[] = toolDefinitions
   .map(withToolOutputSchema)
   .map(withRequiredToolHints);
 
-interface HandleToolCallOptions {
+interface HandleToolCallOptions extends ToolsetVisibilityOptions {
   profile?: SequenzyMcpProfile;
 }
 
@@ -82,18 +91,98 @@ export async function handleToolCall(
     let result: unknown;
     let handled = false;
 
-    const { defaultedCompanyId } = await withCompanyDefaultCollector(
-      async () => {
-        for (const handler of toolHandlers) {
-          const response = await handler(handlerName, handlerArgs);
-          if (response.handled) {
-            result = response.result;
-            handled = true;
-            break;
-          }
-        }
+    if (handlerName === "call_toolset_tool") {
+      const targetName =
+        typeof handlerArgs.name === "string" ? handlerArgs.name.trim() : "";
+      if (!targetName) {
+        throw new Error(
+          "call_toolset_tool requires a non-empty `name` string."
+        );
       }
-    );
+      if (targetName === "call_toolset_tool") {
+        throw new Error("call_toolset_tool cannot call itself recursively.");
+      }
+      const rawTargetArgs = handlerArgs.arguments;
+      if (
+        rawTargetArgs !== undefined &&
+        (rawTargetArgs === null ||
+          typeof rawTargetArgs !== "object" ||
+          Array.isArray(rawTargetArgs))
+      ) {
+        throw new Error(
+          "call_toolset_tool `arguments` must be a JSON object when provided."
+        );
+      }
+      return handleToolCall(
+        targetName,
+        (rawTargetArgs as Record<string, unknown> | undefined) ?? {},
+        options
+      );
+    }
+
+    if (handlerName === "list_toolsets") {
+      const requestedToolset =
+        typeof handlerArgs.toolset === "string"
+          ? handlerArgs.toolset.trim().toLowerCase()
+          : undefined;
+      const includeSchemas = handlerArgs.includeSchemas === true;
+      const visibility = resolveToolsetVisibility(options);
+      const standardByName = includeSchemas
+        ? new Map(getToolsForProfile(tools, "standard").map((t) => [t.name, t]))
+        : null;
+      const matched = requestedToolset
+        ? NICHE_TOOLSETS.filter((ts) => ts.id === requestedToolset)
+        : NICHE_TOOLSETS;
+      if (requestedToolset && matched.length === 0) {
+        throw new Error(
+          `Unknown toolset "${requestedToolset}". Available toolsets: ${NICHE_TOOLSETS.map((ts) => ts.id).join(", ")}.`
+        );
+      }
+      result = {
+        success: true,
+        showAll: visibility.showAll,
+        howToUse:
+          "Call any listed tool with call_toolset_tool({ name, arguments }) or directly by name. To advertise a toolset in tools/list, connect with ?toolsets=<id> (or ?toolsets=all) or set SEQUENZY_MCP_TOOLSETS in stdio.",
+        toolsets: matched.map((ts) => ({
+          id: ts.id,
+          title: ts.title,
+          description: ts.description,
+          enabled: visibility.showAll || visibility.enabled.has(ts.id),
+          toolCount: ts.toolNames.length,
+          toolNames: [...ts.toolNames],
+          ...(standardByName
+            ? {
+                tools: ts.toolNames.flatMap((toolName) => {
+                  const found = standardByName.get(toolName);
+                  return found
+                    ? [
+                        {
+                          name: found.name,
+                          description: found.description,
+                          inputSchema: found.inputSchema,
+                        },
+                      ]
+                    : [];
+                }),
+              }
+            : {}),
+        })),
+      };
+      handled = true;
+    }
+
+    const { defaultedCompanyId } = handled
+      ? { defaultedCompanyId: null }
+      : await withCompanyDefaultCollector(async () => {
+          for (const handler of toolHandlers) {
+            const response = await handler(handlerName, handlerArgs);
+            if (response.handled) {
+              result = response.result;
+              handled = true;
+              break;
+            }
+          }
+        });
 
     if (!handled) {
       throw new Error(`Unknown tool: ${name}`);
@@ -151,6 +240,7 @@ export async function handleToolCall(
       structuredContent: buildMcpErrorResult(error, {
         includeDetails: profile !== "openai",
         reviewedSurface: profile === "openai",
+        feedbackAvailable: profile === "standard",
       }),
       content: [
         {
@@ -158,6 +248,7 @@ export async function handleToolCall(
           text: formatMcpError(error, {
             includeDetails: profile !== "openai",
             reviewedSurface: profile === "openai",
+            feedbackAvailable: profile === "standard",
           }),
         },
       ],

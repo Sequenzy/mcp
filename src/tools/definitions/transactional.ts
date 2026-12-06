@@ -387,6 +387,11 @@ export const transactionalToolDefinitions: Tool[] = [
           },
           additionalProperties: false,
         },
+        deliver: {
+          type: "boolean",
+          description:
+            "Defaults to `true`. Set to `false` to capture the rendered email (with untracked links, history, and events/webhooks) without handing it to SES or KumoMTA. Any email sent solely to `*@sink.sequenzy.com` is captured automatically.",
+        },
         headers: {
           type: "object",
           description:

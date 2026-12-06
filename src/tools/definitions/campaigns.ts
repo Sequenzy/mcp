@@ -157,7 +157,7 @@ export const campaignToolDefinitions: Tool[] = [
     name: "get_campaign",
     description: `Get campaign details and stats, including rejectionComment reviewer feedback for rejected campaigns. \`emailId\` is the campaign's linked email body - the same record returned by the templates tools - and can be passed as templateId to create_campaign to reuse the design; it is null for SMS campaigns. \`emailPreset\` reports that email's Style > Format the same way get_sequence does per step (branded or minimal; null for SMS campaigns and standalone raw HTML emails), so campaign chrome can be compared against sequence steps and transactional templates without rendering them - minimal suppresses the company logo at render time. \`targetLists\` holds the raw audience targeting (IDs only); call get_campaign_audience for resolved list/segment names and a recipient count. Note that \`computedLists\` is email personalization (product lists rendered inside the email), not audience targeting. For native sends, \`sentAt\` is stamped when the last recipient is handed off, so on a paced send it is the end of the delivery window; \`spreadOverHours\`, \`sendTimeOptimization\`, and \`sendTimeWindowHours\` report recorded pacing, and \`maxRecipients\` reports the recipient cap (null = whole audience). Change draft pacing or the cap with update_campaign, or apply them when calling schedule_campaign. ${
       campaignStoNotCompanyOrSequenceHint
-    } Imported campaigns may not include pacing metadata from their source provider, so absent pacing fields do not prove that delivery happened all at once.`,
+    } Imported campaigns may not include pacing metadata from their source provider, so absent pacing fields do not prove that delivery happened all at once. \`publicArchive\`, \`archiveUrl\` and \`archiveLive\` report whether the campaign is published to the company's public newsletter archive, where it is or will be listed, and whether it is listed now (archive on, published and sent; see publish_campaign_to_archive).`,
     inputSchema: {
       type: "object",
       properties: {
@@ -269,6 +269,48 @@ export const campaignToolDefinitions: Tool[] = [
     },
   },
   {
+    name: "publish_campaign_to_archive",
+    description:
+      "Publish a sent email campaign to the company's public newsletter archive (https://sequenzy.com/lp/archive/{companyId}). The issue is listed while the company archive is enabled (update_public_archive); imported campaigns with status sent are listed under their original sentAt. Returns publicArchive, archiveSlug (the issue's URL segment), archiveUrl (where it is or will be listed) and archiveLive (listed now). Idempotent: publishing again keeps the same URL. Sent email campaigns with a send date only; drafts, scheduled, recurring or RSS templates, cancelled, rejected and non-email campaigns return an error. The issue URL segment comes from the email subject, never from the internal campaign name.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description:
+            "Company ID. If not provided, uses the currently selected company.",
+        },
+        campaignId: {
+          type: "string",
+          description: "Campaign ID to publish.",
+        },
+      },
+      required: ["campaignId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "unpublish_campaign_from_archive",
+    description:
+      "Remove a campaign from the company's public newsletter archive. Its archive page stops being public within about a minute (CDN cache). The issue keeps its archiveSlug, so publishing it again with publish_campaign_to_archive restores the same URL. Returns the same fields as publish_campaign_to_archive with publicArchive false.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description:
+            "Company ID. If not provided, uses the currently selected company.",
+        },
+        campaignId: {
+          type: "string",
+          description: "Campaign ID to unpublish.",
+        },
+      },
+      required: ["campaignId"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "list_email_sends",
     description:
       "List and filter the recent sent-email delivery history shown in the dashboard. Search subject/title or recipient, filter by delivery status, email type, bounce type, source ID, recipient mailbox provider, or list membership, then pass a returned emailSendId to get_email_send for exact open/click timestamps and the complete event timeline. Each row carries recipientEmail, subscriberId, automationNodeId, abTestVariantId, and sent/delivered/opened/clicked timestamps, so rows join into a recipient-level delivery matrix without re-reading the raw event stream. Pass automationNodeId to list only the recipients of one sequence step. Delivery rows are retained for 14 days, so this is the wrong tool for send totals: read get_sequence_stats steps[] or list_email_metrics, which cover the full retained event window. Successful live-test and other test sends are omitted so they do not bury real deliveries; only failed, bounced, or suppressed test sends appear. Replies to those test sends show in list_conversations only when inbound reply capture is enabled; otherwise the send uses the original Reply-To and Sequenzy never sees the reply.",
@@ -335,6 +377,11 @@ export const campaignToolDefinitions: Tool[] = [
           description:
             "Only deliveries to active subscribers currently on this list (list ID from list_lists), the same audience the analytics list filter uses.",
         },
+        captured: {
+          type: "boolean",
+          description:
+            "Filter by captured (non-delivered sink/test) sends: true returns only captured sends, false excludes them.",
+        },
         days: {
           type: "number",
           description:
@@ -366,7 +413,7 @@ export const campaignToolDefinitions: Tool[] = [
   {
     name: "get_email_send",
     description:
-      "Get an email delivery by emailSendId, including queued and test sends, delivery status, provider failure reason, stored HTML, effective Reply-To, copied-recipient identity and primary email send ID, and the ClickHouse event timeline. `type` is the legacy source category; use `emailType` on the send and `deliveryPolicy` on events for the actual marketing or transactional policy when known. Queue jobs are internal execution details and are not exposed.",
+      "Get an email delivery by emailSendId, including queued, captured, and test sends, delivery status, provider failure reason, stored HTML (`emailBody`), derived plain text (`emailText`), `captured` flag, effective Reply-To, copied-recipient identity and primary email send ID, and the ClickHouse event timeline. `type` is the legacy source category; use `emailType` on the send and `deliveryPolicy` on events for the actual marketing or transactional policy when known. Queue jobs are internal execution details and are not exposed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -743,6 +790,54 @@ export const campaignToolDefinitions: Tool[] = [
         },
       },
       required: ["campaignId", "scheduledAt"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "send_campaign",
+    description:
+      "Send a draft or future-scheduled email campaign immediately. Runs the same pre-send checks, audience targeting, Send Time Optimization, spread-over-time pacing, recipient cap, and linked A/B test handling as schedule_campaign, without requiring a future timestamp. Rejects recurringInterval and sendInRecipientTimezone (use schedule_campaign for those). If the campaign is already scheduled to fire within 60 seconds, returns 409 ALREADY_QUEUED so retries cannot double-send. Check `status` in the result: `waiting_approval` means the campaign is held for safety review; report it and poll get_campaign instead of retrying, which does not clear the hold. Confirm with the user before sending to a live audience.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description:
+            "Company ID. If not provided, uses the currently selected company.",
+        },
+        campaignId: {
+          type: "string",
+          description:
+            "Draft or scheduled campaign to send immediately, from list_campaigns or create_campaign.",
+        },
+        targetLists: buildTargetListsInputSchema(
+          "Optional campaign targeting object. Omit to use saved targeting - or, when none is saved, ALL active subscribers. Mutually exclusive with `listIds`."
+        ),
+        listIds: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Shorthand for sending to one or more lists. Equivalent to targetLists {type:'lists', listIds}. Mutually exclusive with `targetLists`.",
+        },
+        sendTimeOptimization: {
+          type: "boolean",
+          description: campaignSendTimeOptimizationFieldDescription,
+        },
+        sendTimeWindowHours: {
+          type: "number",
+          description: campaignSendTimeWindowHoursFieldDescription,
+        },
+        spreadOverHours: {
+          type: "number",
+          description:
+            "Whole number of hours (1-72) to pace delivery over starting now instead of sending as fast as possible. Takes precedence over sendTimeOptimization.",
+        },
+        maxRecipients: {
+          type: ["number", "null"],
+          description: `${campaignMaxRecipientsFieldDescription} Omit to keep the draft's saved cap.`,
+        },
+      },
+      required: ["campaignId"],
       additionalProperties: false,
     },
   },

@@ -16,9 +16,41 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
     },
   },
   {
+    name: "get_account_usage",
+    description:
+      "Read the workspace owner's current plan tier, monthly email allowance, emails sent this cycle, remaining email credits, subscriber limit, SMS credit balance, and whether sending is paused for reaching the email limit. Read-only and returns no payment-card or billing-provider identifiers.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description:
+            "Company ID. If not provided, uses the currently selected company.",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_workspace_brief",
+    description:
+      "Get a single-call orientation brief for a workspace: company profile, verified sending domains and pause state, plan usage and credits, API key permissions and multi-workspace selection guidance, active vs. hidden niche toolsets, counts and top items for lists/segments/tags, recent campaigns, and active sequences. Sections whose read scope is missing are omitted and listed in `unavailable`.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description:
+            "Company ID. If not provided, uses the currently selected company.",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: "select_company",
     description:
-      "Select which company to operate on (for user-scoped API keys with access to multiple companies). Use get_account to see available companies. After selecting, all subsequent operations will use this company unless you pass a companyId override.",
+      "Select which company to operate on (for user-scoped API keys with access to multiple companies). Use get_account to see available companies. After selecting, subsequent operations default to this company unless you pass a companyId override. When working across multiple workspaces or in parallel chats that share one OAuth connection, pass companyId explicitly on each tool call instead of relying on the shared default.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1006,7 +1038,22 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
         trackingPrefix: {
           type: "string",
           description:
-            "Optional label of the company tracking domain created under the domain (<label>.<domain>, or <label>.<root> when it equals mailFromPrefix), default links (links2 to links5 are tried if it is taken). Used only when the company has no tracking domain yet; ignored otherwise. inbound is reserved. Change it later with set_tracking_domain.",
+            "Optional tracking subdomain label (default links, with links2-links5 fallback). Reuses a same-root tracker unless separateTracking is true; creates a dedicated tracker for a new root. inbound is reserved.",
+        },
+        separateTracking: {
+          type: "boolean",
+          description:
+            "Create a dedicated tracking domain even when a same-root tracker exists.",
+        },
+        fromName: {
+          type: "string",
+          description:
+            "Optional display name of the sender created with the domain, for example Nic from Acme. Default: the name of the company's default sender. Applies only when the domain is created.",
+        },
+        fromLocalPart: {
+          type: "string",
+          description:
+            "Optional part before the @ of the sender created with the domain, for example nic for nic@mail.example.com. Letters, numbers, dots, dashes, underscores or plus signs. Default: the part before the @ of the company's default sender. Applies only when the domain is created.",
         },
       },
       required: ["domain"],
@@ -1036,7 +1083,22 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
         trackingPrefix: {
           type: "string",
           description:
-            "Optional label of the company tracking domain created under the domain (<label>.<domain>, or <label>.<root> when it equals mailFromPrefix), default links (links2 to links5 are tried if it is taken). Used only when the company has no tracking domain yet; ignored otherwise. inbound is reserved. Change it later with set_tracking_domain.",
+            "Optional tracking subdomain label (default links, with links2-links5 fallback). Reuses a same-root tracker unless separateTracking is true; creates a dedicated tracker for a new root. inbound is reserved.",
+        },
+        separateTracking: {
+          type: "boolean",
+          description:
+            "Create a dedicated tracking domain even when a same-root tracker exists.",
+        },
+        fromName: {
+          type: "string",
+          description:
+            "Optional display name of the sender created with the domain, for example Nic from Acme. Default: the name of the company's default sender. Applies only when the domain is created.",
+        },
+        fromLocalPart: {
+          type: "string",
+          description:
+            "Optional part before the @ of the sender created with the domain, for example nic for nic@mail.example.com. Letters, numbers, dots, dashes, underscores or plus signs. Default: the part before the @ of the company's default sender. Applies only when the domain is created.",
         },
       },
       required: ["domain"],
@@ -1085,7 +1147,7 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
   {
     name: "upgrade_sending_domain_dns",
     description:
-      "Recommended, optional one-time upgrade of a verified sending domain to the current per-domain CNAME DNS records, for better deliverability and security, without removing it; it keeps sending on current records and sending is normally not interrupted at the switch. Once started it runs to the switch. Needs website.dnsUpgrade.status available; an older SES-only domain also needs a DMARC record (400 otherwise). Publish the returned dnsUpgrade.records CNAMEs next to the current records, removing nothing, plus dnsUpgrade.trackingRecord when present (a workspace without a tracking domain gets links.<domain>, as a new domain does; optional, never holds up the switch); the domain switches by itself about an hour after the required ones are public (verify_sending_domain checks now, no skip). Removing dnsUpgrade.oldRecords (listed beforehand as replacedRecords) after deleteOldRecordsAfter (8 days) is optional; each is marked removed once gone from public DNS.",
+      "Recommended, optional one-time upgrade of a verified sending domain to the current per-domain CNAME DNS records, for better deliverability and security, without removing it; it keeps sending on current records and sending is normally not interrupted at the switch. Once started it runs to the switch. Needs website.dnsUpgrade.status available; an older SES-only domain also needs a DMARC record (400 otherwise). Publish the returned dnsUpgrade.records CNAMEs next to the current records, removing nothing, plus dnsUpgrade.trackingRecord when present (a workspace without a tracking domain, or a multi-brand domain whose root has no tracking domain yet, gets links.<domain>; optional, never holds up the switch); the domain switches by itself about an hour after the required ones are public (verify_sending_domain checks now, no skip). Removing dnsUpgrade.oldRecords (listed beforehand as replacedRecords) after deleteOldRecordsAfter (8 days) is optional; each is marked removed once gone from public DNS.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1270,14 +1332,17 @@ Requires the companies:manage scope and owner or admin access to the company.`,
   {
     name: "get_tracking_domain",
     description:
-      "Get the company tracking domain every sending domain uses for tracked links and opens: hostname, status, whether links use it now (active), the CNAME record to publish, and the last check. trackingDomain is null when none is set and links use the shared Sequenzy domain.",
+      "Get the workspace tracking domain, all active trackingDomains, and per-sendingDomain assignments. Pass sendingDomain to inspect one domain. Null when using the shared Sequenzy domain.",
     inputSchema: {
       type: "object",
       properties: {
         companyId: {
           type: "string",
-          description:
-            "Company ID. If not provided, uses the currently selected company.",
+          description: "Company ID. Omit for selected company.",
+        },
+        sendingDomain: {
+          type: "string",
+          description: "Optional sending domain hostname to inspect.",
         },
       },
     },
@@ -1285,35 +1350,49 @@ Requires the companies:manage scope and owner or admin access to the company.`,
   {
     name: "set_tracking_domain",
     description:
-      "Set or change the company tracking domain: one hostname every sending domain uses for tracked links and opens, for example links.example.com. Any subdomain the user controls works; a bare root domain is rejected. Publish the returned trackingDomain.cnameRecord. It never blocks sending: until it verifies, links use the shared Sequenzy domain. Changing it keeps the previous hostname serving links in emails already sent while its old CNAME stays. Confirm the hostname with the user first.",
+      "Set the workspace tracking domain, or override one sendingDomain. Pass domain (subdomain like links.example.com) or useShared: true with sendingDomain. Publish trackingDomain.cnameRecord; links use the shared domain until verified. Confirm hostname first.",
     inputSchema: {
       type: "object",
       properties: {
         companyId: {
           type: "string",
-          description:
-            "Company ID. If not provided, uses the currently selected company.",
+          description: "Company ID. Omit for selected company.",
         },
         domain: {
           type: "string",
           description:
-            "Tracking hostname, a subdomain such as links.example.com.",
+            "Tracking subdomain (e.g. links.example.com). Required unless useShared is true.",
+        },
+        sendingDomain: {
+          type: "string",
+          description: "Optional sending domain hostname to override.",
+        },
+        useShared: {
+          type: "boolean",
+          description:
+            "With sendingDomain, route links through Sequenzy's shared domain.",
         },
       },
-      required: ["domain"],
     },
   },
   {
     name: "verify_tracking_domain",
     description:
-      "Check the company tracking domain's CNAME and HTTPS certificate now instead of waiting for the automatic check. Returns verified, a message with the next step, and the tracking domain status.",
+      "Check a tracking domain's CNAME and HTTPS certificate now. Pass sendingDomain or domain for a specific tracker; omit both for workspace default.",
     inputSchema: {
       type: "object",
       properties: {
         companyId: {
           type: "string",
-          description:
-            "Company ID. If not provided, uses the currently selected company.",
+          description: "Company ID. Omit for selected company.",
+        },
+        sendingDomain: {
+          type: "string",
+          description: "Optional sending domain hostname to verify.",
+        },
+        domain: {
+          type: "string",
+          description: "Optional tracking hostname to verify directly.",
         },
       },
     },
@@ -1321,14 +1400,22 @@ Requires the companies:manage scope and owner or admin access to the company.`,
   {
     name: "remove_tracking_domain",
     description:
-      "Remove the company tracking domain. New emails use the shared Sequenzy tracking domain, and links and images in emails already sent through the removed domain stop working. Confirm with the user first.",
+      "Remove the workspace default tracking domain, or pass sendingDomain or domain for a specific tracker. Links in already-sent emails through a deleted hostname stop working. Confirm first.",
     inputSchema: {
       type: "object",
       properties: {
         companyId: {
           type: "string",
+          description: "Company ID. Omit for selected company.",
+        },
+        sendingDomain: {
+          type: "string",
           description:
-            "Company ID. If not provided, uses the currently selected company.",
+            "Optional sending domain hostname whose tracker to remove.",
+        },
+        domain: {
+          type: "string",
+          description: "Optional tracking hostname to remove directly.",
         },
       },
     },
@@ -1391,6 +1478,44 @@ Requires the companies:manage scope and owner or admin access to the company.`,
             "Company ID. If not provided, uses the currently selected company.",
         },
       },
+    },
+  },
+  {
+    name: "get_public_archive",
+    description:
+      "Get the company's public newsletter archive settings: enabled, url (https://sequenzy.com/lp/archive/{companyId}) and rssUrl (RSS feed of the 30 newest issues). The archive lists 10 sent email issues per page, newest first, and sends noindex headers. A campaign is listed while the archive is enabled, the campaign is published (publish_campaign_to_archive) and it is a sent email campaign; get_campaign and list_campaigns report publicArchive, archiveUrl and archiveLive per campaign.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description:
+            "Company ID. If not provided, uses the currently selected company.",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "update_public_archive",
+    description:
+      "Turn the company's public newsletter archive on or off. Disabling takes the archive and all its issue pages offline while keeping each campaign's published flag, so enabling again restores the same URLs. Owners and admins only. Returns the saved settings in the same shape as get_public_archive.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description:
+            "Company ID. If not provided, uses the currently selected company.",
+        },
+        enabled: {
+          type: "boolean",
+          description:
+            "true to make the archive public, false to take it offline.",
+        },
+      },
+      required: ["enabled"],
+      additionalProperties: false,
     },
   },
   {

@@ -318,6 +318,22 @@ export const OPENAI_JUSTIFICATIONS_PART_1: Readonly<
     effects:
       "Sequence emails the cap would have skipped are delivered once it is cleared.",
   },
+  get_public_archive: {
+    readOnly:
+      "Reads the company's public archive switch (GET /public-archive) and builds the public page and RSS feed URLs; nothing is changed.",
+    destructive:
+      "Not destructive: a read cannot publish, unpublish or move any archive page.",
+    openWorld:
+      "Not open-world: it reads one setting on the company's Sequenzy record and contacts no outside service.",
+  },
+  update_public_archive: {
+    readOnly:
+      "Turns the company's public archive on or off (PATCH /public-archive).",
+    destructive:
+      "Destructive: disabling takes every archive page offline until it is enabled again.",
+    openWorld:
+      "Open world: enabling puts the company's published sent campaigns on a public web page anyone can open; disabling takes it offline.",
+  },
   get_tracking_settings: {
     readOnly:
       "Reads the company's tracking, attribution, UTM, reply-tracking and double opt-in settings plus stored tracking-domain status; nothing is written.",

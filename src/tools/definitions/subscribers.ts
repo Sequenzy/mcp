@@ -153,6 +153,13 @@ export const subscriberToolDefinitions: Tool[] = [
           description:
             "Whether matching sequences may enroll this contact, including tag_added flows when tags are set in the same call. Same field as REST POST /api/v1/subscribers enrollInSequences. Defaults to true unless createdAt is supplied. Requires automations:trigger. Pass false to create and tag without enrollment. List membership is not required.",
         },
+        enrollSequenceIds: {
+          type: "array",
+          items: { type: "string" },
+          maxItems: 100,
+          description:
+            "Optional allowlist of sequence IDs that may enroll this contact (max 100). Non-empty arrays require automations:trigger and cannot be combined with enrollInSequences: false. Pass [] to skip all sequences (cannot be combined with enrollInSequences: true). Call preview_subscriber_sequences first to see which sequences match the chosen lists and tags.",
+        },
         createdAt: {
           type: "string",
           description:
@@ -203,6 +210,13 @@ export const subscriberToolDefinitions: Tool[] = [
           description:
             "Whether matching sequences may enroll imported contacts. Defaults to false and requires automations:trigger.",
         },
+        enrollSequenceIds: {
+          type: "array",
+          items: { type: "string" },
+          maxItems: 100,
+          description:
+            "Optional allowlist of sequence IDs that may enroll imported contacts (max 100). Non-empty arrays require automations:trigger and cannot be combined with enrollInSequences: false. Pass [] to skip all sequences (cannot be combined with enrollInSequences: true). Included in idempotencyKey content fingerprinting.",
+        },
         defaultPhoneCountry: {
           type: "string",
           description:
@@ -249,6 +263,35 @@ export const subscriberToolDefinitions: Tool[] = [
         },
       },
       required: ["importId"],
+    },
+  },
+  {
+    name: "preview_subscriber_sequences",
+    description:
+      "Preview which active sequences would start when adding a new contact with the given lists and tags, without creating or modifying any data. Requires sequences:read. Omit listIds to evaluate workspace default lists, or pass [] to evaluate adding with no lists. Use returned sequence IDs with add_subscriber or create_subscriber_import enrollSequenceIds to enroll only a subset.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description:
+            "Company ID. If not provided, uses the currently selected company.",
+        },
+        listIds: {
+          type: "array",
+          items: { type: "string" },
+          maxItems: 500,
+          description:
+            "List IDs to preview (max 500). Omit to evaluate workspace default lists, or pass [] for no lists.",
+        },
+        tags: {
+          type: "array",
+          items: { type: "string" },
+          maxItems: 100,
+          description: "Tag names to include in the preview (max 100).",
+        },
+      },
+      required: [],
     },
   },
   {
