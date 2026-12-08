@@ -477,4 +477,20 @@ describe("stdio server started without an API key", () => {
       await server.close();
     }
   });
+
+  it("getKnownMcpToolNames matches the exact union of all four public profiles", async () => {
+    const [{ getKnownMcpToolNames }, { tools }, { getToolsForProfile }] =
+      await Promise.all([
+        import("./server.js"),
+        import("./tools/index.js"),
+        import("./tools/profiles.js"),
+      ]);
+    const expected = new Set<string>();
+    for (const profile of ["standard", "openai", "muse", "claude"] as const) {
+      for (const tool of getToolsForProfile(tools, profile)) {
+        expected.add(tool.name);
+      }
+    }
+    expect([...getKnownMcpToolNames()].sort()).toEqual([...expected].sort());
+  });
 });

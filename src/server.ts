@@ -18,7 +18,11 @@ import type { McpRequestContext } from "./runtime.js";
 import { createMissingApiKeyError, withMcpRequestContext } from "./runtime.js";
 import { handleToolCall, tools } from "./tools/index.js";
 import {
-  getToolsForProfile,
+  OPENAI_EXCLUDED_TOOL_NAMES,
+  OPENAI_SPLIT_TOOLS,
+  OPENAI_TOOL_RENAMES,
+} from "./tools/openai-profile-rules.js";
+import {
   getVisibleToolsForProfile,
   type SequenzyMcpProfile,
 } from "./tools/profiles.js";
@@ -246,10 +250,21 @@ let knownMcpToolNamesCache: ReadonlySet<string> | null = null;
 
 export function getKnownMcpToolNames(): ReadonlySet<string> {
   if (!knownMcpToolNamesCache) {
+    // Derive the name union directly instead of building all four full tool
+    // schema profiles (~275 ms cold) just to collect their names.
     const names = new Set<string>();
-    for (const profile of ["standard", "openai", "muse", "claude"] as const) {
-      for (const tool of getToolsForProfile(tools, profile)) {
-        names.add(tool.name);
+    for (const tool of tools) {
+      names.add(tool.name);
+      if (OPENAI_EXCLUDED_TOOL_NAMES.has(tool.name)) continue;
+      const renamed = OPENAI_TOOL_RENAMES[tool.name];
+      if (renamed) {
+        names.add(renamed);
+      }
+      const splits = OPENAI_SPLIT_TOOLS[tool.name];
+      if (splits) {
+        for (const split of splits) {
+          names.add(split.name);
+        }
       }
     }
     knownMcpToolNamesCache = names;

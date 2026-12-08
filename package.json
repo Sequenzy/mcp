@@ -1,6 +1,6 @@
 {
   "name": "@sequenzy/mcp",
-  "version": "0.0.276",
+  "version": "0.0.277",
   "mcpName": "io.github.Sequenzy/mcp",
   "description": "Sequenzy MCP server for the AI-native email marketing tool",
   "type": "module",
@@ -16,7 +16,7 @@
   },
   "scripts": {
     "dev": "bun run build:app && bun --watch src/index.ts",
-    "build": "bun run build:app && bun build src/index.ts src/server.ts src/runtime.ts --outdir dist --target node --minify --packages=external",
+    "build": "bun run build:app && rm -rf dist && bun build src/index.ts src/server.ts src/runtime.ts --outdir dist --target node --minify --splitting --packages=external",
     "start": "node dist/index.js",
     "lint": "bun lint --no-script --type-aware --tsconfig tsconfig.json src",
     "type-check": "bun check --no-script && bun check --no-script -p ui/tsconfig.json && bun check --no-script -p scripts/tsconfig.json",
