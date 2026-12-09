@@ -58,10 +58,13 @@ export const OPENAI_EXCLUDED_TOOL_NAMES: ReadonlySet<string> = new Set([
   "delete_geofence",
   "import_geofences",
   "list_webhook_deliveries",
+  "list_inbound_webhook_deliveries",
   // Unprojected user-submitted payloads/CSV are available on standard MCP only.
   "list_capture_submissions",
   "replay_webhook_delivery",
   "rotate_sequence_inbound_webhook_secret",
+  "create_inbound_webhook",
+  "rotate_inbound_webhook_secret",
   // API key lifecycle stays in the dashboard. The ChatGPT connection is itself
   // a key, so revoking or rescoping here could cut off the session mid-task.
   "list_api_keys",
@@ -806,6 +809,8 @@ export const NOTICE_INPUT_FIELDS: ReadonlySet<string> = new Set([
 export const SECRET_ENDPOINT_TOOLS: ReadonlySet<string> = new Set([
   "get_sequence_inbound_webhook",
   "configure_sequence_inbound_webhook",
+  "get_inbound_webhook",
+  "update_inbound_webhook",
 ]);
 
 /**

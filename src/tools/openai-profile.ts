@@ -98,9 +98,9 @@ export function withOpenAiDefaultArguments(
     : args;
 }
 
-const OPENAI_TOOL_DESC_MAX_CHARS = 145;
-const OPENAI_PARAM_DESC_MAX_CHARS = 85;
-const OPENAI_NESTED_PARAM_DESC_MAX_CHARS = 60;
+const OPENAI_TOOL_DESC_MAX_CHARS = 120;
+const OPENAI_PARAM_DESC_MAX_CHARS = 65;
+const OPENAI_NESTED_PARAM_DESC_MAX_CHARS = 45;
 
 function compactOpenAiTool(tool: Tool): Tool {
   const approved = OPENAI_APPROVED_INPUT_PROPERTIES[tool.name];

@@ -2735,6 +2735,129 @@ export const outputPropertiesByToolName: Record<
       "Fields that were ignored or need attention."
     ),
   },
+  create_sequence_draft: {
+    draft: objectOutputProperty("Created sequence proposal metadata."),
+    reviewUrl: stringOutputProperty(
+      "Dashboard URL to review and apply this proposal (?draft=<id>)."
+    ),
+    definition: objectOutputProperty(
+      "Normalized definition with stable step IDs ready for further edits."
+    ),
+    format: stringOutputProperty("readable or raw."),
+    diff: objectOutputProperty(
+      "Structured diff against the current live sequence."
+    ),
+    changes: objectOutputProperty("Planned sequence/step/connection changes."),
+    warnings: arrayOutputProperty("Advisory warnings."),
+  },
+  update_sequence_draft: {
+    draft: objectOutputProperty("Updated sequence proposal metadata."),
+    reviewUrl: stringOutputProperty("Dashboard URL to review this proposal."),
+    definition: objectOutputProperty("Updated definition with step IDs."),
+    format: stringOutputProperty("readable or raw."),
+    diff: objectOutputProperty("Structured diff against live."),
+    changes: objectOutputProperty("Planned changes."),
+    stale: booleanOutputProperty(
+      "Whether live changed since the draft's base version."
+    ),
+    conflicts: arrayOutputProperty(
+      "Conflicting fields/steps when rebased against live."
+    ),
+    warnings: arrayOutputProperty("Advisory warnings."),
+  },
+  get_sequence_draft: {
+    draft: objectOutputProperty("Sequence proposal metadata."),
+    reviewUrl: stringOutputProperty("Dashboard review URL."),
+    definition: objectOutputProperty("Editable definition with step IDs."),
+    format: stringOutputProperty("readable or raw."),
+    diff: objectOutputProperty("Structured diff against live."),
+    stale: booleanOutputProperty(
+      "Whether live changed underneath this proposal."
+    ),
+    autoMergedDescriptions: arrayOutputProperty(
+      "Non-overlapping live edits that auto-merge cleanly."
+    ),
+    conflicts: arrayOutputProperty("Overlapping live edits that conflict."),
+  },
+  list_sequence_drafts: {
+    drafts: arrayOutputProperty(
+      "Sequence proposals with reviewUrl and change summaries."
+    ),
+    openDraftCount: numberOutputProperty(
+      "Number of open proposals on this sequence."
+    ),
+    managedBy: stringOutputProperty("dashboard or code."),
+  },
+  apply_sequence_draft: {
+    dryRun: booleanOutputProperty(
+      "Whether this was a preview without writing."
+    ),
+    hasChanges: booleanOutputProperty("Whether applying changes anything."),
+    requiresLiveConfirmation: booleanOutputProperty(
+      "Whether applying to this active sequence needs confirmLiveChange: true."
+    ),
+    stale: booleanOutputProperty(
+      "Whether live changed since the draft's base."
+    ),
+    autoMergedDescriptions: arrayOutputProperty(
+      "Non-overlapping live changes preserved."
+    ),
+    conflicts: arrayOutputProperty("Overlapping live changes."),
+    changes: objectOutputProperty(
+      "Applied or planned sequence/step/connection changes."
+    ),
+    impact: objectOutputProperty(
+      "Live-contact, retime, shared-email, and localization impact."
+    ),
+    diff: objectOutputProperty("Structured diff vs. live."),
+    warnings: arrayOutputProperty("Advisory warnings."),
+    appliedVersion: objectOutputProperty(
+      "New sealed version created on apply."
+    ),
+    previousVersionId: stringOutputProperty(
+      "Version ID prior to apply (for undo)."
+    ),
+  },
+  discard_sequence_draft: {
+    draftId: stringOutputProperty("ID of the discarded draft."),
+    status: stringOutputProperty("discarded."),
+  },
+  list_sequence_versions: {
+    versions: arrayOutputProperty(
+      "Version history entries with versionUrl and authors."
+    ),
+    liveVersionNumber: numberOutputProperty("Current live version number."),
+    openDraftCount: numberOutputProperty("Number of open proposals."),
+    managedBy: stringOutputProperty("dashboard or code."),
+  },
+  get_sequence_version: {
+    version: objectOutputProperty("Version metadata and author attribution."),
+    versionUrl: stringOutputProperty(
+      "Dashboard URL to inspect this version (?version=<id>)."
+    ),
+    definition: objectOutputProperty("Version definition with step IDs."),
+    format: stringOutputProperty("readable or raw."),
+    diffVsLive: objectOutputProperty("Structured diff against live."),
+    diffVsParent: objectOutputProperty(
+      "Structured diff against parent version."
+    ),
+  },
+  restore_sequence_version: {
+    mode: stringOutputProperty(
+      "draft (reviewable proposal created) or applied."
+    ),
+    draft: objectOutputProperty("Created proposal when mode is draft."),
+    reviewUrl: stringOutputProperty("Dashboard review URL when mode is draft."),
+    diff: objectOutputProperty("Diff vs. live when mode is draft."),
+    appliedVersion: objectOutputProperty(
+      "New sealed version when mode is applied."
+    ),
+    previousVersionId: stringOutputProperty(
+      "Prior version ID when mode is applied."
+    ),
+    changes: objectOutputProperty("Applied changes when mode is applied."),
+    impact: objectOutputProperty("Live impact when mode is applied."),
+  },
   edit_sequence_emails: {
     dryRun: booleanOutputProperty(
       "Whether the changes were only returned, not saved."
@@ -2948,7 +3071,7 @@ export const outputPropertiesByToolName: Record<
       "Estimate only: contacts that would be enrolled."
     ),
     audienceEnrollment: nullableObjectOutputProperty(
-      "Started run: id, status, estimatedCount, processedCount, enrolledCount, skippedCount, targetNodeId, data (run-level values read as {{enrollment.*}}, or null) and timestamps. Null for estimates. includedSubscriberCount gives the number of hand-picked contacts; audience.includedSubscriberIds lists at most the first 20, with includedSubscriberIdsTruncated true when cut."
+      "Started run: id, status, estimatedCount, processedCount, enrolledCount, skippedCount, targetNodeId, spreadOverHours (1-168 or null), nextBatchAt, data (run-level values read as {{enrollment.*}}, or null) and timestamps. Null for estimates. includedSubscriberCount gives the number of hand-picked contacts; audience.includedSubscriberIds lists at most the first 20, with includedSubscriberIdsTruncated true when cut."
     ),
   },
   list_sequence_audience_enrollments: {
@@ -2958,7 +3081,7 @@ export const outputPropertiesByToolName: Record<
   },
   get_sequence_audience_enrollment: {
     audienceEnrollment: objectOutputProperty(
-      "Audience enrollment run: id, status (queued, running, completed, cancelled, failed), estimatedCount, processedCount, enrolledCount, skippedCount, data (run-level values read as {{enrollment.*}}, or null), error and timestamps. includedSubscriberCount gives the number of hand-picked contacts; audience.includedSubscriberIds lists at most the first 20, with includedSubscriberIdsTruncated true when cut."
+      "Audience enrollment run: id, status (queued, running, completed, cancelled, failed), estimatedCount, processedCount, enrolledCount, skippedCount, spreadOverHours (1-168 or null), nextBatchAt, data (run-level values read as {{enrollment.*}}, or null), error and timestamps. includedSubscriberCount gives the number of hand-picked contacts; audience.includedSubscriberIds lists at most the first 20, with includedSubscriberIdsTruncated true when cut."
     ),
   },
   cancel_sequence_audience_enrollment: {
@@ -4027,6 +4150,37 @@ export const outputPropertiesByToolName: Record<
   replay_webhook_delivery: {
     delivery: resourceOutputProperty("webhook delivery"),
     job: resourceOutputProperty("webhook replay job"),
+  },
+  list_inbound_webhooks: {
+    webhooks: resourceListOutputProperty("inbound webhook"),
+  },
+  create_inbound_webhook: {
+    webhook: resourceOutputProperty("inbound webhook"),
+  },
+  get_inbound_webhook: {
+    webhook: resourceOutputProperty("inbound webhook"),
+  },
+  update_inbound_webhook: {
+    webhook: resourceOutputProperty("inbound webhook"),
+  },
+  rotate_inbound_webhook_secret: {
+    webhook: resourceOutputProperty("inbound webhook"),
+  },
+  detach_inbound_webhook: {
+    detached: booleanOutputProperty(
+      "Whether an attached sequence trigger was detached."
+    ),
+    convertedSequence: nullableObjectOutputProperty(
+      "Sequence whose trigger node was converted to event_received, or null if already standalone."
+    ),
+    webhook: resourceOutputProperty("inbound webhook"),
+  },
+  list_inbound_webhook_deliveries: {
+    deliveries: resourceListOutputProperty("inbound webhook delivery"),
+  },
+  delete_inbound_webhook: {
+    id: stringOutputProperty("Deleted inbound webhook ID."),
+    deleted: booleanOutputProperty("Whether the inbound webhook was deleted."),
   },
   generate_email: {
     email: resourceOutputProperty("generated email"),

@@ -1824,8 +1824,17 @@ propagate.
 | `discard_sequence_email_variation`       | Discard a sequence email variation; the email does not change.                                                                                                                                                                                          |
 | `insert_sequence_step`                   | Insert any typed dashboard step, including AI generation, outbound webhooks, waits, and wired branches.                                                                                                                                                 |
 | `edit_sequence_graph`                    | Move, reconnect, delete, or duplicate graph nodes; reports recipients moved or completed.                                                                                                                                                               |
-| `get_sequence_definition`                | Opt-in sequences-as-code / GitOps export of one sequence as a definition document (`format: raw` for steps plus connections). Use `get_sequence` for normal inspection and editing. |
+| `get_sequence_definition`                | Opt-in sequences-as-code / GitOps export of one sequence as a definition document (`format: raw` for steps plus connections; pass `includeIds: true` or `draftId` when preparing sequence drafts). Use `get_sequence` for normal inspection and editing. |
 | `push_sequence_definition`               | Opt-in sequences-as-code / GitOps sync from a definition document; defaults new sequences to `managedBy: "code"` (read-only in dashboard) unless `managedBy: "dashboard"` is passed. Use `create_sequence`, `update_sequence_node`, `update_sequence_nodes`, or `edit_sequence_graph` for normal dashboard-editable sequences. |
+| `create_sequence_draft`                  | Create a reviewable proposed-changes draft on a dashboard sequence without mutating live; returns a dashboard `reviewUrl` (`?draft=<id>`). |
+| `update_sequence_draft`                  | Iterate on an existing open sequence draft in place (same `reviewUrl`), with optimistic locking (`expectedDraftVersion`) and optional `rebase: true`. |
+| `get_sequence_draft`                     | Inspect one sequence draft with its editable definition (with step IDs), diff vs. live, stale/conflict status, and `reviewUrl`. |
+| `list_sequence_drafts`                   | List proposed-changes drafts on a sequence with author attribution, summary, stale status, and `reviewUrl`. |
+| `apply_sequence_draft`                   | Preview (`dryRun: true`) or apply an open draft to the live sequence and seal a new version (`confirmLiveChange: true` on active sequences). |
+| `discard_sequence_draft`                 | Discard an open sequence draft without mutating the live sequence (recoverable from the Versions panel). |
+| `list_sequence_versions`                 | List multiplayer version history for a sequence with version numbers, authors, sources, timestamps, and change summaries. |
+| `get_sequence_version`                   | Inspect one historical sequence version with its definition, `versionUrl`, diff vs. parent, and diff vs. live. |
+| `restore_sequence_version`               | Restore a historical sequence version as a reviewable proposal (`asDraft: true`, default) or immediately (`asDraft: false`). |
 | `simulate_sequence`                      | Dry-run current matches, activation readiness, and an optional contact's branch path without enrolling or sending.                                                                                                                                      |
 | `enable_sequence`                        | Activate a sequence.                                                                                                                                                                                                                                    |
 | `disable_sequence`                       | Freeze a sequence, blocking new enrollments and holding current recipients.                                                                                                                                                                             |
@@ -2317,6 +2326,14 @@ that reuses the key, so it is not an exact historical drill-down.
 | `test_webhook`                    | Send a test event to a webhook endpoint.                                                                                     |
 | `list_webhook_deliveries`         | List recent delivery attempts for a webhook.                                                                                 |
 | `replay_webhook_delivery`         | Replay a webhook delivery.                                                                                                   |
+| `list_inbound_webhooks`           | List workspace inbound webhooks with status, enabled state, masked secret prefix, and attached sequence summary.             |
+| `create_inbound_webhook`          | Create a standalone workspace inbound webhook URL (optionally from an app preset like `cal-com` / `booking_created`).        |
+| `get_inbound_webhook`             | Read one workspace inbound webhook, including its ingest URL, field mapping, sample payload, and mappingCheck.               |
+| `update_inbound_webhook`          | Update an inbound webhook's name, standalone base eventName, `isEnabled` pause/resume state, field mapping, or sample.       |
+| `rotate_inbound_webhook_secret`   | Rotate an inbound webhook's secret URL; the previous URL stops working immediately.                                          |
+| `detach_inbound_webhook`          | Detach a sequence-attached inbound webhook to standalone mode and switch the host sequence trigger to `event_received`.      |
+| `list_inbound_webhook_deliveries` | List recent inbound webhook delivery logs (last 14 days) with status, event name, extracted email, error, and payload preview.|
+| `delete_inbound_webhook`          | Permanently delete a detached inbound webhook (returns 409 while still attached to a sequence trigger).                      |
 
 `list_conversations` returns `lastMessagePreview` on each conversation: `{ type, text }`, where `type` is `inbound` (subscriber) or `outbound` (team) and `text` is up to 200 characters of plain text with quoted history, signatures and markup removed. Internal notes are skipped. It is `null` when the latest reply has no readable text. Use `get_conversation` to read the full thread before replying.
 

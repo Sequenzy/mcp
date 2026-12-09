@@ -27,6 +27,7 @@ import { imageAssetToolDefinitions } from "./image-assets.js";
 import { inAppCampaignToolDefinitions } from "./in-app-campaigns.js";
 import { inAppPlacementToolDefinitions } from "./in-app-placements.js";
 import { inAppToolDefinitions } from "./in-app.js";
+import { inboundWebhookToolDefinitions } from "./inbound-webhooks.js";
 import { inboxToolDefinitions } from "./inbox.js";
 import { integrationToolDefinitions } from "./integrations.js";
 import { landingPageToolDefinitions } from "./landing-pages.js";
@@ -38,6 +39,7 @@ import { pushToolDefinitions } from "./push.js";
 import { receivingDomainToolDefinitions } from "./receiving-domains.js";
 import { renderToolDefinitions } from "./render.js";
 import { sequenceDefinitionToolDefinitions } from "./sequence-definitions.js";
+import { sequenceRevisionToolDefinitions } from "./sequence-revisions.js";
 import { sequenceEmailVariationToolDefinitions } from "./sequence-email-variations.js";
 import { sequenceGoalToolDefinitions } from "./sequence-goals.js";
 import { sequenceInboundWebhookToolDefinitions } from "./sequence-inbound-webhook.js";
@@ -95,6 +97,7 @@ export const toolDefinitions: Tool[] = [
   ...sequenceBasicToolDefinitions,
   ...sequenceEditingToolDefinitions,
   ...sequenceDefinitionToolDefinitions,
+  ...sequenceRevisionToolDefinitions,
   ...sequenceEmailVariationToolDefinitions,
   ...sequenceGoalToolDefinitions,
   ...sequenceTemplateToolDefinitions,
@@ -106,6 +109,7 @@ export const toolDefinitions: Tool[] = [
   ...receivingDomainToolDefinitions,
   ...webTrackingToolDefinitions,
   ...webhookToolDefinitions,
+  ...inboundWebhookToolDefinitions,
   ...geofenceToolDefinitions,
   ...dataExportToolDefinitions,
   ...warehouseToolDefinitions,

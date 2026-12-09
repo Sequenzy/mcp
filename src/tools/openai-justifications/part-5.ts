@@ -505,6 +505,69 @@ export const OPENAI_JUSTIFICATIONS_PART_5: Readonly<
     openWorld:
       "Changes what the sequence will send to the company's own contacts once it is active; nothing is sent by the push itself.",
   },
+  create_sequence_draft: {
+    readOnly:
+      "POSTs /sequences/:id/drafts, storing a proposed-changes snapshot without touching the live sequence.",
+    destructive:
+      "Additive only: creates a new open draft row and leaves the live sequence and active enrollments untouched.",
+    openWorld:
+      "Stores a workspace-internal proposal and returns a dashboard review URL; nothing is sent externally.",
+  },
+  update_sequence_draft: {
+    readOnly:
+      "PUTs /sequences/:id/drafts/:draftId to update an existing open proposal snapshot.",
+    destructive:
+      "Replaces the open proposal's stored snapshot in place (guarded by expectedDraftVersion); never modifies the live sequence.",
+    openWorld:
+      "Updates workspace-internal draft state only; nothing is sent or shared outside Sequenzy.",
+  },
+  get_sequence_draft: {
+    readOnly:
+      "GETs /sequences/:id/drafts/:draftId and returns the proposal, definition, diff vs. live, and conflict status without modifying anything.",
+    destructive: "Read-only; makes no changes to drafts or live sequences.",
+    openWorld: "Reads internal workspace draft data only.",
+  },
+  list_sequence_drafts: {
+    readOnly:
+      "GETs /sequences/:id/drafts and returns proposal metadata and review URLs without modifying anything.",
+    destructive: "Read-only; makes no changes.",
+    openWorld: "Reads internal workspace draft data only.",
+  },
+  apply_sequence_draft: {
+    readOnly:
+      "POSTs /sequences/:id/drafts/:draftId/apply to merge and apply the proposal onto the live sequence and record a new sealed version.",
+    destructive:
+      "Replaces live sequence steps, emails, and settings according to the proposal, moves waiting contacts off removed steps, and requires confirmLiveChange on active sequences. dryRun true previews without writing.",
+    openWorld:
+      "Changes what the sequence will send to the company's own contacts when active.",
+  },
+  discard_sequence_draft: {
+    readOnly:
+      "POSTs /sequences/:id/drafts/:draftId/discard, marking the open draft as discarded.",
+    destructive:
+      "Non-destructive status change: hides the proposal from open drafts while keeping it recoverable from the Versions panel.",
+    openWorld: "Internal workspace state change only.",
+  },
+  list_sequence_versions: {
+    readOnly:
+      "GETs /sequences/:id/versions and returns the sequence's version history timeline without modifying anything.",
+    destructive: "Read-only; makes no changes.",
+    openWorld: "Reads internal workspace version history only.",
+  },
+  get_sequence_version: {
+    readOnly:
+      "GETs /sequences/:id/versions/:versionId and returns the version snapshot definition and diffs without modifying anything.",
+    destructive: "Read-only; makes no changes.",
+    openWorld: "Reads internal workspace version history only.",
+  },
+  restore_sequence_version: {
+    readOnly:
+      "POSTs /sequences/:id/versions/:versionId/restore, creating a reviewable restore proposal by default (asDraft: true) or applying immediately when asDraft: false.",
+    destructive:
+      "When asDraft is false, replaces live sequence steps, emails, and settings with the historical snapshot and records a new sealed version (requiring confirmLiveChange on active sequences).",
+    openWorld:
+      "When applied immediately on an active sequence, changes what future and waiting contacts receive.",
+  },
   update_sequence_goal: {
     readOnly:
       "PATCHes /sequences/:id/goals/:goalId, overwriting the goal's signal, attribution window or active flag.",

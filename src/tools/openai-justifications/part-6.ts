@@ -275,6 +275,44 @@ export const OPENAI_JUSTIFICATIONS_PART_6: Readonly<
     effects:
       "Each call sends another signed test event to the endpoint URL; the receiving system may process it like a real event.",
   },
+  list_inbound_webhooks: {
+    readOnly:
+      "Lists workspace inbound webhooks with status, enabled flag, masked secret prefix and attached sequence via GET; no webhook is changed and no secret URL is returned.",
+    destructive: "Read-only; no inbound webhook or mapping is modified.",
+    openWorld:
+      "Returns stored inbound webhook metadata inside Sequenzy only; no external request is made.",
+  },
+  get_inbound_webhook: {
+    readOnly:
+      "Reads one workspace inbound webhook's mapping, sample payload, status and attached sequence via GET; the secret URL is omitted on this surface.",
+    destructive: "Read-only; it does not modify, pause or delete the webhook.",
+    openWorld:
+      "Returns stored inbound webhook configuration inside Sequenzy only.",
+  },
+  update_inbound_webhook: {
+    readOnly:
+      "Writes the inbound webhook's name, standalone eventName, enabled toggle, field mapping or sample payload via PATCH.",
+    destructive:
+      "Overwrites the inbound webhook's settings or mapping, or pauses/resumes event ingestion; previous field mappings are not kept when replaced or cleared.",
+    openWorld:
+      "Controls an inbound endpoint that accepts unauthenticated HTTP posts from external apps and turns them into Sequenzy contacts and events.",
+  },
+  detach_inbound_webhook: {
+    readOnly:
+      "Detaches a sequence-attached inbound webhook to standalone mode and converts the host sequence trigger node to event_received via POST.",
+    destructive:
+      "Detaching changes the host sequence trigger from inbound_webhook to event_received and cannot be re-attached to the same node without recreating the trigger.",
+    openWorld:
+      "Updates webhook and sequence records inside Sequenzy only; the live ingest URL keeps working for external senders.",
+  },
+  delete_inbound_webhook: {
+    readOnly:
+      "Permanently deletes a detached workspace inbound webhook via DELETE.",
+    destructive:
+      "Irreversible: the webhook and its secret URL are deleted and future posts return 404. Attached webhooks are rejected with 409; pausing via update_inbound_webhook is the reversible option.",
+    openWorld:
+      "Removes records inside Sequenzy only; no call is made to external senders.",
+  },
   list_data_exports: {
     readOnly:
       "Lists data export destinations with status, per-dataset progress and last error via GET; credentials are never returned and nothing is written.",

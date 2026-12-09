@@ -1124,6 +1124,8 @@ export function buildSequenceAudienceEnrollmentBody(
   targetNodeId?: string;
   /** ISO date-time to start the run later (ignored on dry runs). */
   scheduledFor?: string;
+  /** Rollout window in whole hours (1-168) to pace enrollment (ignored on dry runs). */
+  spreadOverHours?: number;
   /** Run-level data read in emails as {{enrollment.<path>}} (ignored on dry runs). */
   data?: Record<string, unknown>;
   /** Estimate only (default). Only an explicit false starts a run. */
@@ -1185,6 +1187,20 @@ export function buildSequenceAudienceEnrollmentBody(
       "`scheduledFor` must be an ISO 8601 date-time when calling `enroll_sequence_audience`."
     );
   }
+  let spreadOverHours: number | undefined;
+  if (args.spreadOverHours !== undefined && args.spreadOverHours !== null) {
+    if (
+      typeof args.spreadOverHours !== "number" ||
+      !Number.isInteger(args.spreadOverHours) ||
+      args.spreadOverHours < 1 ||
+      args.spreadOverHours > 168
+    ) {
+      throw new Error(
+        "`spreadOverHours` must be a whole number of hours between 1 and 168 when calling `enroll_sequence_audience`."
+      );
+    }
+    spreadOverHours = args.spreadOverHours;
+  }
   // `{}` and null mean "no data", same as the REST API and CLI.
   let data: Record<string, unknown> | undefined;
   if (args.data !== undefined && args.data !== null) {
@@ -1201,6 +1217,7 @@ export function buildSequenceAudienceEnrollmentBody(
     audience: typed,
     ...(targetNodeId ? { targetNodeId } : {}),
     ...(scheduledFor ? { scheduledFor } : {}),
+    ...(spreadOverHours !== undefined ? { spreadOverHours } : {}),
     ...(data ? { data } : {}),
     dryRun,
   };

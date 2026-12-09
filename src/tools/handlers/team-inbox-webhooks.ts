@@ -564,6 +564,199 @@ export async function handleTeamInboxWebhookTools(
       break;
     }
 
+    case "list_inbound_webhooks": {
+      const companyId = args.companyId as string | undefined;
+      result = await apiRequest(
+        "GET",
+        "/api/v1/inbound-webhooks",
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "create_inbound_webhook": {
+      const companyId = args.companyId as string | undefined;
+      const name = requiredString("create_inbound_webhook", args, "name");
+      const eventName = optionalString(args, "eventName");
+      const integrationSlug = optionalString(args, "integrationSlug");
+      const integrationEventKey = optionalString(args, "integrationEventKey");
+      if (args.isEnabled !== undefined && typeof args.isEnabled !== "boolean") {
+        throw new Error(
+          "`isEnabled` must be a boolean when calling `create_inbound_webhook`."
+        );
+      }
+      result = await apiRequest(
+        "POST",
+        "/api/v1/inbound-webhooks",
+        {
+          name,
+          ...(eventName !== undefined && { eventName }),
+          ...(integrationSlug !== undefined && { integrationSlug }),
+          ...(integrationEventKey !== undefined && { integrationEventKey }),
+          ...(args.fieldMapping !== undefined && {
+            fieldMapping: args.fieldMapping,
+          }),
+          ...(args.samplePayload !== undefined && {
+            samplePayload: args.samplePayload,
+          }),
+          ...(args.isEnabled !== undefined && { isEnabled: args.isEnabled }),
+        },
+        companyId
+      );
+      break;
+    }
+
+    case "get_inbound_webhook": {
+      const companyId = args.companyId as string | undefined;
+      const webhookId = requiredString(
+        "get_inbound_webhook",
+        args,
+        "webhookId"
+      );
+      result = await apiRequest(
+        "GET",
+        `/api/v1/inbound-webhooks/${encodeURIComponent(webhookId)}`,
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "update_inbound_webhook": {
+      const companyId = args.companyId as string | undefined;
+      const webhookId = requiredString(
+        "update_inbound_webhook",
+        args,
+        "webhookId"
+      );
+      if (args.clearFieldMapping === true && args.fieldMapping !== undefined) {
+        throw new Error(
+          "Provide either `fieldMapping` or `clearFieldMapping`, not both."
+        );
+      }
+      if (
+        args.clearSamplePayload === true &&
+        args.samplePayload !== undefined
+      ) {
+        throw new Error(
+          "Provide either `samplePayload` or `clearSamplePayload`, not both."
+        );
+      }
+      const name = optionalString(args, "name");
+      const eventName = optionalString(args, "eventName");
+      if (args.isEnabled !== undefined && typeof args.isEnabled !== "boolean") {
+        throw new Error(
+          "`isEnabled` must be a boolean when calling `update_inbound_webhook`."
+        );
+      }
+      const body: Record<string, unknown> = {
+        ...(name !== undefined && { name }),
+        ...(eventName !== undefined && { eventName }),
+        ...(args.isEnabled !== undefined && { isEnabled: args.isEnabled }),
+      };
+      if (args.clearFieldMapping === true) {
+        body.clearFieldMapping = true;
+      } else if (args.fieldMapping !== undefined) {
+        body.fieldMapping = args.fieldMapping;
+      }
+      if (args.clearSamplePayload === true) {
+        body.clearSamplePayload = true;
+      } else if (args.samplePayload !== undefined) {
+        body.samplePayload = args.samplePayload;
+      }
+      if (Object.keys(body).length === 0) {
+        throw new Error(
+          "Provide at least one field to update when calling `update_inbound_webhook`."
+        );
+      }
+      result = await apiRequest(
+        "PATCH",
+        `/api/v1/inbound-webhooks/${encodeURIComponent(webhookId)}`,
+        body,
+        companyId
+      );
+      break;
+    }
+
+    case "rotate_inbound_webhook_secret": {
+      const companyId = args.companyId as string | undefined;
+      const webhookId = requiredString(
+        "rotate_inbound_webhook_secret",
+        args,
+        "webhookId"
+      );
+      result = await apiRequest(
+        "POST",
+        `/api/v1/inbound-webhooks/${encodeURIComponent(webhookId)}/rotate-secret`,
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "detach_inbound_webhook": {
+      const companyId = args.companyId as string | undefined;
+      const webhookId = requiredString(
+        "detach_inbound_webhook",
+        args,
+        "webhookId"
+      );
+      result = await apiRequest(
+        "POST",
+        `/api/v1/inbound-webhooks/${encodeURIComponent(webhookId)}/detach`,
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "list_inbound_webhook_deliveries": {
+      const companyId = args.companyId as string | undefined;
+      const webhookId = requiredString(
+        "list_inbound_webhook_deliveries",
+        args,
+        "webhookId"
+      );
+      const params = new URLSearchParams();
+      if (args.limit !== undefined) {
+        params.set("limit", String(args.limit));
+      }
+      const status = optionalAllowedString(
+        "list_inbound_webhook_deliveries",
+        args,
+        "status",
+        ["processed", "captured_sample", "skipped_paused", "failed"]
+      );
+      if (status) {
+        params.set("status", status);
+      }
+      const qs = params.toString();
+      result = await apiRequest(
+        "GET",
+        `/api/v1/inbound-webhooks/${encodeURIComponent(webhookId)}/deliveries${qs ? `?${qs}` : ""}`,
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "delete_inbound_webhook": {
+      const companyId = args.companyId as string | undefined;
+      const webhookId = requiredString(
+        "delete_inbound_webhook",
+        args,
+        "webhookId"
+      );
+      result = await apiRequest(
+        "DELETE",
+        `/api/v1/inbound-webhooks/${encodeURIComponent(webhookId)}`,
+        undefined,
+        companyId
+      );
+      break;
+    }
+
     // AI Generation
     default:
       return { handled: false, result: undefined };

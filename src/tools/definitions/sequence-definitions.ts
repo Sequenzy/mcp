@@ -32,6 +32,16 @@ export const sequenceDefinitionToolDefinitions: Tool[] = [
           description:
             "readable (default): nested steps, shorthands, implicit end. raw: every step plus a connections list.",
         },
+        includeIds: {
+          type: "boolean",
+          description:
+            "Include stable step node IDs (`id`) on each step. Useful before proposing edits with create_sequence_draft.",
+        },
+        draftId: {
+          type: "string",
+          description:
+            "Optional sequence draft ID to pull instead of the current live sequence.",
+        },
       },
       additionalProperties: false,
     },

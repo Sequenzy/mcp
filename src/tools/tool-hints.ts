@@ -7,6 +7,10 @@ export type RequiredToolHints = Pick<
 
 export const READ_ONLY_TOOL_NAMES = new Set([
   "get_sequence_definition",
+  "get_sequence_draft",
+  "list_sequence_drafts",
+  "list_sequence_versions",
+  "get_sequence_version",
   "get_account_health",
   "list_email_references",
   "list_gallery_brand_requests",
@@ -151,6 +155,9 @@ export const READ_ONLY_TOOL_NAMES = new Set([
   "get_receiving_domain",
   "get_conversation",
   "list_webhooks",
+  "list_inbound_webhooks",
+  "list_inbound_webhook_deliveries",
+  "get_inbound_webhook",
   "list_geofences",
   "get_geofence",
   "list_webhook_deliveries",
@@ -192,6 +199,11 @@ export const READ_ONLY_TOOL_NAMES = new Set([
 
 export const MUTATING_TOOL_NAMES = new Set([
   "push_sequence_definition",
+  "create_sequence_draft",
+  "update_sequence_draft",
+  "apply_sequence_draft",
+  "discard_sequence_draft",
+  "restore_sequence_version",
   // Settings switch checks and drafting; insight actions change triage state; a
   // check spends AI budget and may create inactive draft sequences.
   "update_account_health_settings",
@@ -465,6 +477,11 @@ export const MUTATING_TOOL_NAMES = new Set([
   "create_webhook",
   "update_webhook",
   "delete_webhook",
+  "create_inbound_webhook",
+  "update_inbound_webhook",
+  "rotate_inbound_webhook_secret",
+  "detach_inbound_webhook",
+  "delete_inbound_webhook",
   "create_geofence",
   "update_geofence",
   "delete_geofence",
@@ -494,6 +511,8 @@ export const OPEN_WORLD_TOOL_NAMES = new Set([
   // Reads devices from OneSignal, Braze or Customer.io with the stored key.
   "start_push_import",
   "push_sequence_definition",
+  "apply_sequence_draft",
+  "restore_sequence_version",
   // The prompt goes through the email writer, which can fetch URLs in it.
   "generate_campaign_variations",
   "generate_campaign_variation_section_options",
@@ -616,6 +635,8 @@ export const OPEN_WORLD_TOOL_NAMES = new Set([
   "attach_product_file",
   // Accepts posts from external systems at an unauthenticated secret URL.
   "configure_sequence_inbound_webhook",
+  "create_inbound_webhook",
+  "update_inbound_webhook",
   // Upload segment emails to Meta through the ad platform API.
   "create_audience_sync",
   "update_audience_sync",
@@ -794,6 +815,8 @@ export const OPEN_WORLD_TOOL_NAMES = new Set([
  * through optional parameters.
  */
 export const ADDITIVE_TOOL_NAMES = new Set([
+  // Creating a draft never mutates the live sequence.
+  "create_sequence_draft",
   // Create or extend a draft push import; nothing is imported until start.
   "create_push_import",
   "add_push_import_rows",
@@ -877,6 +900,8 @@ export const DESTRUCTIVE_TOOL_NAMES = new Set([
   // Sequences-as-code / GitOps push: replaces steps in place, removes omitted
   // steps, and defaults new sequences to managedBy: "code" (dashboard read-only).
   "push_sequence_definition",
+  "apply_sequence_draft",
+  "restore_sequence_version",
   "disconnect_integration",
   // Links and images in emails already sent through the removed domain stop working.
   "remove_tracking_domain",
@@ -933,6 +958,9 @@ export const DESTRUCTIVE_TOOL_NAMES = new Set([
   "delete_campaign_goal",
   "delete_sequence_goal",
   "rotate_sequence_inbound_webhook_secret",
+  "rotate_inbound_webhook_secret",
+  "detach_inbound_webhook",
+  "delete_inbound_webhook",
   "edit_sequence_graph",
   "cancel_sequence_enrollments",
   // Not reversible in the way that matters: a released contact can receive the
@@ -1028,6 +1056,7 @@ export const DESTRUCTIVE_TOOL_NAMES = new Set([
   "update_sequence_nodes",
   "update_sequence_goal",
   "configure_sequence_inbound_webhook",
+  "update_inbound_webhook",
   "update_transactional_email",
   "update_web_tracking_key",
   "update_webhook",
@@ -1076,6 +1105,8 @@ export const DESTRUCTIVE_TOOL_NAMES = new Set([
  */
 export const IDEMPOTENT_WRITE_TOOL_NAMES = new Set([
   "push_sequence_definition",
+  // Discarding an already-discarded draft leaves it discarded without mutating live.
+  "discard_sequence_draft",
   "set_integration_sync_enabled",
   "set_integration_list_targeting",
   "activate_integration_pixel",

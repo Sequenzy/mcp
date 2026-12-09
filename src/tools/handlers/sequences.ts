@@ -681,13 +681,196 @@ export async function handleSequenceTools(
           "get_sequence_definition needs exactly one of key or sequenceId"
         );
       }
-      const formatQuery = args.format === "raw" ? "?format=raw" : "";
+      const query = new URLSearchParams();
+      if (args.format === "raw") query.set("format", "raw");
+      if (args.includeIds === true) query.set("includeIds", "true");
+      if (typeof args.draftId === "string" && args.draftId.trim()) {
+        query.set("draftId", args.draftId.trim());
+      }
+      const suffix = query.size > 0 ? `?${query.toString()}` : "";
       result = await apiRequest(
         "GET",
         key
-          ? `/api/v1/sequences/definitions/${encodeURIComponent(key)}${formatQuery}`
-          : `/api/v1/sequences/${encodeURIComponent(sequenceId)}/definition${formatQuery}`,
+          ? `/api/v1/sequences/definitions/${encodeURIComponent(key)}${suffix}`
+          : `/api/v1/sequences/${encodeURIComponent(sequenceId)}/definition${suffix}`,
         undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "create_sequence_draft": {
+      const companyId = args.companyId as string | undefined;
+      const sequenceId = requiredString(name, args, "sequenceId");
+      if (args.definition === undefined && args.fromLive !== true) {
+        throw new Error(
+          "create_sequence_draft requires either definition or fromLive: true"
+        );
+      }
+      result = await apiRequest(
+        "POST",
+        `/api/v1/sequences/${encodeURIComponent(sequenceId)}/drafts`,
+        {
+          ...(args.definition !== undefined
+            ? { definition: args.definition }
+            : {}),
+          ...(args.fromLive !== undefined
+            ? { fromLive: Boolean(args.fromLive) }
+            : {}),
+          ...(typeof args.title === "string" ? { title: args.title } : {}),
+          ...(typeof args.summary === "string"
+            ? { summary: args.summary }
+            : {}),
+          ...(args.format === "raw" || args.format === "readable"
+            ? { format: args.format }
+            : {}),
+        },
+        companyId
+      );
+      break;
+    }
+
+    case "update_sequence_draft": {
+      const companyId = args.companyId as string | undefined;
+      const sequenceId = requiredString(name, args, "sequenceId");
+      const draftId = requiredString(name, args, "draftId");
+      result = await apiRequest(
+        "PUT",
+        `/api/v1/sequences/${encodeURIComponent(sequenceId)}/drafts/${encodeURIComponent(draftId)}`,
+        {
+          ...(args.definition !== undefined
+            ? { definition: args.definition }
+            : {}),
+          ...(args.title !== undefined ? { title: args.title } : {}),
+          ...(args.summary !== undefined ? { summary: args.summary } : {}),
+          ...(typeof args.expectedDraftVersion === "number"
+            ? { expectedDraftVersion: args.expectedDraftVersion }
+            : {}),
+          ...(args.rebase !== undefined
+            ? { rebase: Boolean(args.rebase) }
+            : {}),
+          ...(args.format === "raw" || args.format === "readable"
+            ? { format: args.format }
+            : {}),
+        },
+        companyId
+      );
+      break;
+    }
+
+    case "get_sequence_draft": {
+      const companyId = args.companyId as string | undefined;
+      const sequenceId = requiredString(name, args, "sequenceId");
+      const draftId = requiredString(name, args, "draftId");
+      const suffix = args.format === "raw" ? "?format=raw" : "";
+      result = await apiRequest(
+        "GET",
+        `/api/v1/sequences/${encodeURIComponent(sequenceId)}/drafts/${encodeURIComponent(draftId)}${suffix}`,
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "list_sequence_drafts": {
+      const companyId = args.companyId as string | undefined;
+      const sequenceId = requiredString(name, args, "sequenceId");
+      const query = new URLSearchParams();
+      if (typeof args.status === "string" && args.status) {
+        query.set("status", args.status);
+      }
+      if (args.includeDiscarded === true) query.set("includeDiscarded", "true");
+      if (typeof args.limit === "number")
+        query.set("limit", String(args.limit));
+      const suffix = query.size > 0 ? `?${query.toString()}` : "";
+      result = await apiRequest(
+        "GET",
+        `/api/v1/sequences/${encodeURIComponent(sequenceId)}/drafts${suffix}`,
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "apply_sequence_draft": {
+      const companyId = args.companyId as string | undefined;
+      const sequenceId = requiredString(name, args, "sequenceId");
+      const draftId = requiredString(name, args, "draftId");
+      result = await apiRequest(
+        "POST",
+        `/api/v1/sequences/${encodeURIComponent(sequenceId)}/drafts/${encodeURIComponent(draftId)}/apply`,
+        {
+          ...(args.dryRun !== undefined
+            ? { dryRun: Boolean(args.dryRun) }
+            : {}),
+          ...(args.confirmLiveChange !== undefined
+            ? { confirmLiveChange: Boolean(args.confirmLiveChange) }
+            : {}),
+          ...(args.overwriteConflicts !== undefined
+            ? { overwriteConflicts: Boolean(args.overwriteConflicts) }
+            : {}),
+        },
+        companyId
+      );
+      break;
+    }
+
+    case "discard_sequence_draft": {
+      const companyId = args.companyId as string | undefined;
+      const sequenceId = requiredString(name, args, "sequenceId");
+      const draftId = requiredString(name, args, "draftId");
+      result = await apiRequest(
+        "POST",
+        `/api/v1/sequences/${encodeURIComponent(sequenceId)}/drafts/${encodeURIComponent(draftId)}/discard`,
+        {},
+        companyId
+      );
+      break;
+    }
+
+    case "list_sequence_versions": {
+      const companyId = args.companyId as string | undefined;
+      const sequenceId = requiredString(name, args, "sequenceId");
+      const suffix =
+        typeof args.limit === "number" ? `?limit=${args.limit}` : "";
+      result = await apiRequest(
+        "GET",
+        `/api/v1/sequences/${encodeURIComponent(sequenceId)}/versions${suffix}`,
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "get_sequence_version": {
+      const companyId = args.companyId as string | undefined;
+      const sequenceId = requiredString(name, args, "sequenceId");
+      const versionId = requiredString(name, args, "versionId");
+      const suffix = args.format === "raw" ? "?format=raw" : "";
+      result = await apiRequest(
+        "GET",
+        `/api/v1/sequences/${encodeURIComponent(sequenceId)}/versions/${encodeURIComponent(versionId)}${suffix}`,
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "restore_sequence_version": {
+      const companyId = args.companyId as string | undefined;
+      const sequenceId = requiredString(name, args, "sequenceId");
+      const versionId = requiredString(name, args, "versionId");
+      result = await apiRequest(
+        "POST",
+        `/api/v1/sequences/${encodeURIComponent(sequenceId)}/versions/${encodeURIComponent(versionId)}/restore`,
+        {
+          ...(args.asDraft !== undefined
+            ? { asDraft: Boolean(args.asDraft) }
+            : {}),
+          ...(args.confirmLiveChange !== undefined
+            ? { confirmLiveChange: Boolean(args.confirmLiveChange) }
+            : {}),
+        },
         companyId
       );
       break;
@@ -879,6 +1062,9 @@ export async function handleSequenceTools(
               audience: body.audience,
               ...(body.targetNodeId ? { targetNodeId: body.targetNodeId } : {}),
               ...(body.scheduledFor ? { scheduledFor: body.scheduledFor } : {}),
+              ...(body.spreadOverHours !== undefined
+                ? { spreadOverHours: body.spreadOverHours }
+                : {}),
               ...(body.data ? { data: body.data } : {}),
             },
         companyId
@@ -891,6 +1077,9 @@ export async function handleSequenceTools(
           message: (() => {
             const deferred = [
               ...(body.targetNodeId ? ["targetNodeId"] : []),
+              ...(body.spreadOverHours !== undefined
+                ? ["spreadOverHours"]
+                : []),
               ...(body.data ? ["data"] : []),
             ];
             return deferred.length > 0
