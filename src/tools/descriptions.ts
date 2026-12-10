@@ -370,6 +370,12 @@ export const sequenceAudienceSchema = {
       type: "array",
       items: { type: "object", additionalProperties: true },
     },
+    includeJoinOperator: {
+      type: "string",
+      enum: ["or", "and"],
+      description:
+        "How multiple include rules combine for type 'rules'. Defaults to 'or' (any rule); 'and' keeps only contacts matching every include rule.",
+    },
     exclude: {
       type: "array",
       items: { type: "object", additionalProperties: true },

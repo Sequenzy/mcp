@@ -1,6 +1,7 @@
 import type { JsonSchemaObject, Tool } from "../mcp-types.js";
 
 import { OPENAI_RESTRICTED_DATA_NOTICE } from "./openai-profile-schemas.js";
+import { splitSentences } from "./schema-compact.js";
 
 /** Repeated subtrees at or above this size are collapsed after their first use. */
 const MIN_COLLAPSED_SCHEMA_LENGTH = 4000;
@@ -43,9 +44,9 @@ function trimPrePointerDescription(description: unknown): string | undefined {
     }
   }
   if (body.length > 95) {
-    const match = body.match(/^[^.!?]+[.!?]/);
-    if (match && match[0].length <= 110) {
-      body = match[0].trim();
+    const firstSentence = splitSentences(body)[0];
+    if (firstSentence && firstSentence.length <= 110) {
+      body = firstSentence;
     }
   }
   return [body, notice].filter(Boolean).join(" ") || undefined;

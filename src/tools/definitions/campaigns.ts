@@ -91,6 +91,12 @@ function buildTargetListsInputSchema(
         description:
           "Include rules. Required when type is 'rules'; an include rule or explicit includedSubscriberIds are needed to schedule. Each rule is {type:'all'} | {type:'lists', listIds:[...]} | {type:'segments', segmentIds:[...]} | {type:'filtered', filters:[...]}.",
       },
+      includeJoinOperator: {
+        type: "string",
+        enum: ["or", "and"],
+        description:
+          "How multiple include rules combine for type 'rules'. Optional, defaults to 'or' (any rule); 'and' keeps only subscribers matching every include rule.",
+      },
       exclude: {
         type: "array",
         items: { type: "object" },

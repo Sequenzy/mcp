@@ -98,24 +98,6 @@ export const MUSE_TOOL_NAMES = [
 
 const MUSE_TOOL_NAME_SET: ReadonlySet<string> = new Set(MUSE_TOOL_NAMES);
 
-/**
- * Claude directory profile: the everyday Muse set plus email/sequence preview,
- * pre-send link/image checks, segment creation, and sending-domain health.
- */
-export const CLAUDE_TOOL_NAMES = [
-  ...MUSE_TOOL_NAMES,
-  "create_segment",
-  "render_email",
-  "check_email",
-  "preview_sequence",
-  "list_websites",
-  "check_website",
-  "verify_sending_domain",
-  "get_account_health",
-] as const;
-
-const CLAUDE_TOOL_NAME_SET: ReadonlySet<string> = new Set(CLAUDE_TOOL_NAMES);
-
 const COMPACT_SHARED_BLOCK_GUIDANCE_TOOLS: ReadonlySet<string> = new Set([
   "create_template_from_example",
   "edit_sequence_emails",
@@ -271,16 +253,4 @@ function buildCompactProfileTools(
  */
 export function getMuseTools(tools: readonly Tool[]): Tool[] {
   return buildCompactProfileTools(tools, MUSE_TOOL_NAME_SET);
-}
-
-/**
- * Curated directory profile for the Claude Connectors Directory: keeps
- * `tools/list` small (budget in muse-profile.test.ts) with everyday
- * marketing, preview and deliverability tools, and marks every non-read-only write tool with
- * `destructiveHint: true` to match Anthropic's connector review checklist.
- */
-export function getClaudeTools(tools: readonly Tool[]): Tool[] {
-  return buildCompactProfileTools(tools, CLAUDE_TOOL_NAME_SET, {
-    markAllWritesDestructive: true,
-  });
 }

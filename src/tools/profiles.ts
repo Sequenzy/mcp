@@ -1,6 +1,7 @@
 import type { Tool } from "../mcp-types.js";
 
-import { getClaudeTools, getMuseTools } from "./muse-profile.js";
+import { getClaudeTools } from "./claude-profile.js";
+import { getMuseTools } from "./muse-profile.js";
 import { getOpenAiTools } from "./openai-profile.js";
 import {
   collapseRepeatedSchemas,

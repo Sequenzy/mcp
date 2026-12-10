@@ -156,7 +156,7 @@ describe("niche toolset hiding, schema collapse, feedback revival, and prompts",
       expect(names.has("submit_feedback")).toBe(false);
       expect(names.has("list_toolsets")).toBe(false);
       expect(names.has("call_toolset_tool")).toBe(false);
-      expect(names.has("get_workspace_brief")).toBe(false);
+      expect(names.has("get_workspace_brief")).toBe(profile === "claude");
     }
 
     const stdError = buildMcpErrorResult(new Error("boom"), {

@@ -98,7 +98,7 @@ const translateOverwriteProperty = {
 const targetLists = {
   type: "object",
   description:
-    'Audience, same shape as campaign targetLists: {"type":"all"}, {"type":"lists","listIds":[...]}, {"type":"segment","segmentId":"..."}, or {"type":"rules","include":[...]}. Only contacts with an active push device receive the campaign.',
+    'Audience, same shape as campaign targetLists: {"type":"all"}, {"type":"lists","listIds":[...]}, {"type":"segment","segmentId":"..."}, or {"type":"rules","include":[...],"includeJoinOperator":"or"|"and"}. Only contacts with an active push device receive the campaign.',
 } as const;
 
 const timingProperties = {

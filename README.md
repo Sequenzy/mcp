@@ -214,10 +214,14 @@ The Claude Connectors Directory uses a curated hosted surface:
 https://api.sequenzy.com/v1/mcp/claude
 ```
 
-It serves the Muse tools plus email and sequence previews, pre-send checks,
-segment creation and sending-domain health, built the same way as Muse. Every
-tool that is not read-only is marked `destructiveHint: true`. The list is
-`CLAUDE_TOOL_NAMES` in `src/tools/muse-profile.ts`.
+It serves the Muse tools plus workspace orientation (`get_workspace_brief`),
+brand design brief (`get_design_md`), template creation (`create_template`),
+suppression lookup (`list_recipient_suppressions`), email and sequence previews,
+pre-send checks, segment creation and sending-domain health, with flat input
+schemas (JSON depth <= 4), compact descriptions, and `outputSchema` omitted
+(results still return `structuredContent`). Every tool that is not read-only is
+marked `destructiveHint: true`. The list is `CLAUDE_TOOL_NAMES` in
+`src/tools/claude-profile.ts`.
 
 Remote clients should authenticate with the Sequenzy OAuth flow when supported. Local and automation clients can still use the stdio package below with `SEQUENZY_API_KEY`.
 

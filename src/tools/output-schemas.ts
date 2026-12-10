@@ -2088,7 +2088,7 @@ export const outputPropertiesByToolName: Record<
     campaignName: stringOutputProperty("Campaign name."),
     status: stringOutputProperty("Campaign status."),
     audience: objectOutputProperty(
-      "Resolved targeting: `type`, a plain-language `summary`, `isUnset` (true when scheduling would fall back to every active subscriber), resolved `lists` and `segments` with names and a `missing` flag, `filters`, `include`/`exclude` rules, and individual subscriber adjustments."
+      "Resolved targeting: `type`, a plain-language `summary`, `isUnset` (true when scheduling would fall back to every active subscriber), resolved `lists` and `segments` with names and a `missing` flag, `filters`, `includeJoinOperator` ('or' or 'and' for rules, null otherwise), `include`/`exclude` rules, and individual subscriber adjustments."
     ),
     recipientCount: numberOutputProperty(
       "Number of subscribers matching the effective targeting right now."

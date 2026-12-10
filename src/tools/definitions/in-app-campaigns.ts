@@ -34,7 +34,7 @@ const contentProperties = {
 const targetLists = {
   type: "object",
   description:
-    'Audience, same shape as campaign targetLists: {"type":"all"}, {"type":"lists","listIds":[...]}, {"type":"segment","segmentId":"..."}, or {"type":"rules","include":[...],"exclude":[...]}. Each contact is checked against it when their app fetches its feed while the campaign is live, so people who join the audience later get it too.',
+    'Audience, same shape as campaign targetLists: {"type":"all"}, {"type":"lists","listIds":[...]}, {"type":"segment","segmentId":"..."}, or {"type":"rules","include":[...],"includeJoinOperator":"or"|"and","exclude":[...]}. Each contact is checked against it when their app fetches its feed while the campaign is live, so people who join the audience later get it too.',
 } as const;
 
 export const inAppCampaignToolDefinitions: Tool[] = [

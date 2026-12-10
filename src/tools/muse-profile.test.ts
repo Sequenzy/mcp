@@ -1,13 +1,23 @@
 import { describe, expect, it } from "bun:test";
 
-import {
-  CLAUDE_TOOL_NAMES,
-  MUSE_TOOL_NAMES,
-  outlineOutputSchema,
-} from "./muse-profile.js";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+
+import { createSequenzyMcpServer } from "../server.js";
+
+import { CLAUDE_TOOL_NAMES } from "./claude-profile.js";
+import { MUSE_TOOL_NAMES, outlineOutputSchema } from "./muse-profile.js";
 import { getToolsForProfile } from "./profiles.js";
 
 import { handleToolCall, tools } from "./index.js";
+
+function jsonDepth(value: unknown): number {
+  if (value === null || typeof value !== "object") return 0;
+  if (Array.isArray(value)) {
+    return value.length === 0 ? 1 : 1 + Math.max(...value.map(jsonDepth));
+  }
+  const values = Object.values(value);
+  return values.length === 0 ? 1 : 1 + Math.max(...values.map(jsonDepth));
+}
 
 // Muse rejected the ~1.6 MB standard listing; keep its compacted surface lean.
 const CURATED_LIST_BYTE_BUDGET = 130_000;
@@ -115,7 +125,9 @@ describe("Muse MCP profile", () => {
   });
 });
 
-const CLAUDE_LIST_BYTE_BUDGET = 145_000;
+const CLAUDE_LIST_BYTE_BUDGET = 62_000;
+const CLAUDE_MAX_TOOL_BYTES = 3_000;
+const CLAUDE_MAX_SCHEMA_JSON_DEPTH = 4;
 
 describe("Claude MCP profile", () => {
   const claudeTools = getToolsForProfile(tools, "claude");
@@ -131,16 +143,37 @@ describe("Claude MCP profile", () => {
     );
   });
 
-  it("keeps tools/list under the byte budget", () => {
-    expect(
-      new TextEncoder().encode(JSON.stringify({ tools: claudeTools })).length
-    ).toBeLessThan(CLAUDE_LIST_BYTE_BUDGET);
+  it("keeps tools/list slim, shallow, and well under Anthropic's directory limits", () => {
+    const encoder = new TextEncoder();
+    const totalBytes = encoder.encode(
+      JSON.stringify({ tools: claudeTools })
+    ).length;
+    expect(totalBytes).toBeLessThan(CLAUDE_LIST_BYTE_BUDGET);
+
+    for (const tool of claudeTools) {
+      expect(encoder.encode(JSON.stringify(tool)).length).toBeLessThan(
+        CLAUDE_MAX_TOOL_BYTES
+      );
+      expect(jsonDepth(tool.inputSchema)).toBeLessThanOrEqual(
+        CLAUDE_MAX_SCHEMA_JSON_DEPTH
+      );
+      expect(tool.outputSchema).toBeUndefined();
+    }
+  });
+
+  it("preserves every top-level input property from standard so valid calls still pass validation", () => {
+    const standardByName = new Map(tools.map((tool) => [tool.name, tool]));
+    for (const tool of claudeTools) {
+      const standard = standardByName.get(tool.name);
+      expect(Object.keys(tool.inputSchema.properties ?? {}).sort()).toEqual(
+        Object.keys(standard?.inputSchema.properties ?? {}).sort()
+      );
+    }
   });
 
   it("marks every non-read-only write tool destructive per Anthropic's checklist", () => {
     for (const tool of claudeTools) {
-      expect(tool.outputSchema?.type).toBe("object");
-      expect(JSON.stringify(tool.outputSchema)).not.toContain('"description"');
+      expect(tool.annotations).toBeDefined();
       if (tool.annotations?.readOnlyHint !== true) {
         expect(tool.annotations?.destructiveHint).toBe(true);
       }
@@ -152,6 +185,102 @@ describe("Claude MCP profile", () => {
     const getStats = claudeTools.find((tool) => tool.name === "get_stats");
     expect(getStats?.annotations?.readOnlyHint).toBe(true);
     expect(getStats?.annotations?.destructiveHint).toBe(false);
+    const createTemplate = claudeTools.find(
+      (tool) => tool.name === "create_template"
+    );
+    expect(createTemplate?.annotations?.destructiveHint).toBe(true);
+    for (const readToolName of [
+      "get_workspace_brief",
+      "get_design_md",
+      "list_recipient_suppressions",
+    ]) {
+      const readTool = claudeTools.find((tool) => tool.name === readToolName);
+      expect(readTool?.annotations?.readOnlyHint).toBe(true);
+      expect(readTool?.annotations?.destructiveHint).toBe(false);
+    }
+  });
+
+  it("does not reference tools absent from the Claude surface in descriptions", () => {
+    const standardNames = new Set(tools.map((tool) => tool.name));
+    const claudeNames = new Set(claudeTools.map((tool) => tool.name));
+    const dangling: string[] = [];
+
+    const checkText = (where: string, text?: string): void => {
+      if (!text) return;
+      for (const match of text.matchAll(/\b([a-z]+_[a-z0-9_]+)\b/g)) {
+        const mentioned = match[1];
+        if (
+          mentioned &&
+          standardNames.has(mentioned) &&
+          !claudeNames.has(mentioned)
+        ) {
+          dangling.push(`${where} -> ${mentioned}`);
+        }
+      }
+    };
+
+    for (const tool of claudeTools) {
+      checkText(tool.name, tool.description);
+      for (const [key, prop] of Object.entries(
+        tool.inputSchema.properties ?? {}
+      )) {
+        if (prop && typeof prop === "object" && !Array.isArray(prop)) {
+          checkText(
+            `${tool.name}.${key}`,
+            (prop as { description?: string }).description
+          );
+        }
+      }
+    }
+
+    expect(dangling).toEqual([]);
+  });
+
+  it("retains format and allowed-value guidance on non-update tools and enum-less params", () => {
+    const byName = new Map(claudeTools.map((tool) => [tool.name, tool]));
+    const propDesc = (toolName: string, param: string) =>
+      (
+        byName.get(toolName)?.inputSchema.properties?.[param] as
+          { description?: string } | undefined
+      )?.description;
+
+    expect(propDesc("get_stats_breakdown", "source")).toContain(
+      "sequence_step:"
+    );
+    expect(propDesc("get_stats_breakdown", "by")).toContain("mailbox_provider");
+    expect(propDesc("create_subscriber_import", "optInMode")).toContain(
+      "verified consent"
+    );
+    expect(propDesc("schedule_campaign", "maxRecipients")).toContain(
+      "null to clear"
+    );
+    expect(propDesc("list_email_sends", "sortField")).toContain("createdAt");
+    expect(propDesc("list_email_sends", "sortOrder")).toContain("asc");
+    expect(propDesc("add_subscribers_to_list", "optInMode")).toContain(
+      "double_opt_in"
+    );
+    expect(propDesc("add_subscribers_to_list", "duplicateStrategy")).toContain(
+      "overwrite"
+    );
+    expect(propDesc("list_transactional_emails", "sort")).toContain("ctr");
+
+    const defaultOnlyWithoutEnum: string[] = [];
+    for (const tool of claudeTools) {
+      for (const [key, prop] of Object.entries(
+        tool.inputSchema.properties ?? {}
+      )) {
+        if (!prop || typeof prop !== "object" || Array.isArray(prop)) continue;
+        const record = prop as { description?: string; enum?: unknown[] };
+        if (
+          typeof record.description === "string" &&
+          /^Default:/i.test(record.description) &&
+          !Array.isArray(record.enum)
+        ) {
+          defaultOnlyWithoutEnum.push(`${tool.name}.${key}`);
+        }
+      }
+    }
+    expect(defaultOnlyWithoutEnum).toEqual([]);
   });
 
   it("refuses tools that are not on the Claude surface", async () => {
@@ -164,5 +293,78 @@ describe("Claude MCP profile", () => {
     expect(JSON.stringify(result.content)).toContain(
       "Tool is not available on this MCP surface: create_api_key"
     );
+  });
+
+  it("serves tools/list and executes flattened-schema tools/call end-to-end without outputSchema", async () => {
+    let forwardedBody: unknown;
+    const server = createSequenzyMcpServer({
+      profile: "claude",
+      getRequestContext: () => ({
+        apiKey: "sq_test_key",
+        apiUrl: "https://api.sequenzy.test",
+        selectedCompanyId: "company_1",
+        dispatch: async (request) => {
+          forwardedBody = await request.json();
+          return new Response(
+            JSON.stringify({
+              success: true,
+              segment: { id: "seg_1", name: "Pro buyers" },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        },
+      }),
+    });
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "claude-test", version: "1.0.0" });
+    await Promise.all([
+      server.connect(serverTransport),
+      client.connect(clientTransport),
+    ]);
+    try {
+      const listed = await client.listTools();
+      expect(listed.tools.length).toBe(CLAUDE_TOOL_NAMES.length);
+      expect(
+        listed.tools.every((tool) => tool.outputSchema === undefined)
+      ).toBe(true);
+      const result = await client.callTool({
+        name: "create_segment",
+        arguments: {
+          name: "Pro buyers",
+          filters: [
+            {
+              field: "event",
+              operator: "is",
+              value: "saas.purchase:30d",
+              propertyFilters: [
+                { path: "plan", operator: "equals", value: "pro" },
+              ],
+            },
+          ],
+        },
+      });
+      expect(result.isError).toBeUndefined();
+      expect(result.structuredContent).toEqual({
+        success: true,
+        segment: { id: "seg_1", name: "Pro buyers" },
+      });
+      expect(forwardedBody).toMatchObject({
+        name: "Pro buyers",
+        filters: [
+          {
+            field: "event",
+            operator: "is",
+            value: "saas.purchase:30d",
+            propertyFilters: [
+              { path: "plan", operator: "equals", value: "pro" },
+            ],
+          },
+        ],
+      });
+    } finally {
+      await client.close();
+      await server.close();
+    }
   });
 });

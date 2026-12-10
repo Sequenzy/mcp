@@ -227,6 +227,51 @@ describe("schema-compact helpers", () => {
     ).toEqual(bigEnum.enum);
   });
 
+  it("does not truncate pre-pointer descriptions mid-abbreviation like e.g.", () => {
+    const sharedObject: JsonSchemaObject = {
+      type: "object",
+      properties: {
+        alphaField: { type: "string" },
+        betaField: { type: "number" },
+        gammaField: { type: "boolean" },
+        deltaField: { type: "string", enum: ["a", "b", "c", "d", "e"] },
+      },
+    };
+    const sampleTools: Tool[] = [
+      {
+        name: "create_campaign",
+        description: "Create.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            config: { ...sharedObject, description: "Create config." },
+          },
+        },
+      },
+      {
+        name: "update_thing",
+        description: "Update.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            config: {
+              ...sharedObject,
+              description:
+                "Replace the draft's saved config using the same shapes as create_campaign, e.g. { alphaField: 'x' }. Extra sentence.",
+            },
+          },
+        },
+      },
+    ];
+
+    const collapsed = collapseRepeatedSchemasAcrossTools(sampleTools, 120);
+    const desc = (
+      collapsed[1]?.inputSchema.properties?.config as JsonSchemaObject
+    ).description;
+    expect(desc).toContain("e.g. { alphaField: 'x' }.");
+    expect(desc).not.toMatch(/\be\.\s+Same schema as/);
+  });
+
   it("omits only byte-identical sibling descriptions while keeping update-specific rules", () => {
     const pair: Tool[] = [
       {
