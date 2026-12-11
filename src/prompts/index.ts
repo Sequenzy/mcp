@@ -1,3 +1,5 @@
+import type { SequenzyMcpProfile } from "../tools/profiles.js";
+
 export interface SequenzyPromptArgument {
   name: string;
   description: string;
@@ -9,7 +11,10 @@ export interface SequenzyPromptDefinition {
   title: string;
   description: string;
   arguments: readonly SequenzyPromptArgument[];
-  buildMessages: (args: Record<string, string>) => Array<{
+  buildMessages: (
+    args: Record<string, string>,
+    profile?: SequenzyMcpProfile
+  ) => Array<{
     role: "user";
     content: { type: "text"; text: string };
   }>;
@@ -69,17 +74,16 @@ export const SEQUENZY_PROMPTS: readonly SequenzyPromptDefinition[] = [
         required: false,
       },
     ],
-    buildMessages: (args) => [
+    buildMessages: (args, profile) => [
       {
         role: "user",
         content: {
           type: "text",
-          text:
-            `Help me prepare and launch a Sequenzy email campaign.${optionalClause("Goal", args.goal)}${optionalClause("Audience", args.audience)}${optionalClause("Target companyId", args.companyId)} ` +
-            "Follow this safe workflow: 1) call get_workspace_brief and get_design_md to align with brand styling, permissions, and verified sender domains; " +
-            "2) resolve the target list/segment; 3) create a draft campaign with create_campaign; " +
-            "4) run check_email and send a test email with send_test_email; " +
-            "5) pause for my explicit approval before calling send_campaign or schedule_campaign.",
+          text: `Help me prepare and launch a Sequenzy email campaign.${optionalClause("Goal", args.goal)}${optionalClause("Audience", args.audience)}${optionalClause("Target companyId", args.companyId)} Follow this safe workflow: 1) call get_workspace_brief and get_design_md to align with brand styling, permissions, and verified sender domains; 2) resolve the target list/segment; 3) create a draft campaign with create_campaign; 4) run check_email and send a test email with send_test_email; ${
+            profile === "claude"
+              ? "5) pause for my explicit approval before calling schedule_campaign."
+              : "5) pause for my explicit approval before calling send_campaign or schedule_campaign."
+          }`,
         },
       },
     ],
@@ -106,15 +110,16 @@ export const SEQUENZY_PROMPTS: readonly SequenzyPromptDefinition[] = [
         required: false,
       },
     ],
-    buildMessages: (args) => [
+    buildMessages: (args, profile) => [
       {
         role: "user",
         content: {
           type: "text",
-          text:
-            `Build a draft onboarding sequence in Sequenzy.${optionalClause("Product / goal", args.product)}${optionalClause("Email count", args.emailsCount)}${optionalClause("Target companyId", args.companyId)} ` +
-            "Start with get_workspace_brief, get_design_md, and list_tags/get_sync_rules to pick the cleanest trigger. " +
-            "Create the sequence as a draft with create_sequence, preview it, and wait for my confirmation before calling enable_sequence.",
+          text: `Build a draft onboarding sequence in Sequenzy.${optionalClause("Product / goal", args.product)}${optionalClause("Email count", args.emailsCount)}${optionalClause("Target companyId", args.companyId)} ${
+            profile === "claude"
+              ? "Start with get_workspace_brief, get_design_md, and list_tags to pick the cleanest trigger. Create the sequence as a draft with generate_sequence (or create_sequence_from_example), preview it with preview_sequence and simulate_sequence, and wait for my confirmation before calling enable_sequence."
+              : "Start with get_workspace_brief, get_design_md, and list_tags/get_sync_rules to pick the cleanest trigger. Create the sequence as a draft with create_sequence, preview it, and wait for my confirmation before calling enable_sequence."
+          }`,
         },
       },
     ],
@@ -161,15 +166,16 @@ export const SEQUENZY_PROMPTS: readonly SequenzyPromptDefinition[] = [
         required: false,
       },
     ],
-    buildMessages: (args) => [
+    buildMessages: (args, profile) => [
       {
         role: "user",
         content: {
           type: "text",
-          text:
-            `Run a deliverability audit on my Sequenzy workspace.${optionalClause("Target companyId", args.companyId)} ` +
-            "Inspect get_workspace_brief, get_sending_status, list_websites, get_tracking_domain, get_account_health, and list_email_sends (bounced/complained). " +
-            "Report any DNS gaps, pause triggers, bounce spikes, or list-hygiene steps required.",
+          text: `Run a deliverability audit on my Sequenzy workspace.${optionalClause("Target companyId", args.companyId)} ${
+            profile === "claude"
+              ? "Inspect get_workspace_brief, get_sending_status, list_websites, get_account_health, list_recipient_suppressions, and list_email_sends (bounced/complained)."
+              : "Inspect get_workspace_brief, get_sending_status, list_websites, get_tracking_domain, get_account_health, and list_email_sends (bounced/complained)."
+          } Report any DNS gaps, pause triggers, bounce spikes, or list-hygiene steps required.`,
         },
       },
     ],
@@ -220,7 +226,8 @@ export function listSequenzyPrompts() {
 
 export function getSequenzyPrompt(
   name: string,
-  rawArgs?: Record<string, unknown>
+  rawArgs?: Record<string, unknown>,
+  profile?: SequenzyMcpProfile
 ) {
   const prompt = promptsByName.get(name);
   if (!prompt) {
@@ -237,6 +244,6 @@ export function getSequenzyPrompt(
   }
   return {
     description: prompt.description,
-    messages: prompt.buildMessages(stringArgs),
+    messages: prompt.buildMessages(stringArgs, profile),
   };
 }

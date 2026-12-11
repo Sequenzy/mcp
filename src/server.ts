@@ -118,13 +118,12 @@ export function createSequenzyMcpServer(
 
   const curatedEntryPoints =
     profile === "claude"
-      ? "Key entry points: get_workspace_brief for workspace orientation, get_design_md before writing emails, get_email_block_schema for block specs, create_campaign.blocks for canonical block syntax, search_subscribers for contacts, and get_stats/get_campaign_stats/get_sequence_stats for metrics. Unannotated update_* fields inherit from their matching create_* tool."
-      : "Key entry points: get_email_block_schema for block specs, create_campaign.blocks for canonical block syntax, search_subscribers for contacts, and get_stats/get_campaign_stats/get_sequence_stats for metrics. Unannotated update_* fields inherit from their matching create_* tool.";
-  // Muse descriptions still name tools outside its list; Claude's are rewritten to avoid that.
+      ? "Key entry points: get_workspace_brief for workspace orientation (or create_company if the account has no companies yet), get_design_md before writing emails, get_email_block_schema for block specs, create_campaign.blocks for canonical block syntax, search_subscribers for contacts, and get_stats/get_campaign_stats/get_sequence_stats for metrics. Unannotated update_* fields inherit from their matching create_* tool."
+      : "Key entry points: get_account for companies (or create_company if the account has no companies yet), get_email_block_schema for block specs, create_campaign.blocks for canonical block syntax, search_subscribers for contacts, and get_stats/get_campaign_stats/get_sequence_stats for metrics. Unannotated update_* fields inherit from their matching create_* tool.";
   const curatedScopeNote =
-    profile === "claude"
-      ? "This connector carries the everyday email marketing tools. Omit companyId to use the selected company. For A/B tests, sequence graph editing, integrations, or landing pages, point the user to https://api.sequenzy.com/v1/mcp or the Sequenzy dashboard instead of guessing a tool."
-      : "This connector carries the everyday email marketing tools. Some tool descriptions mention tools that are not in this list (A/B tests, sequence graph editing, integrations, landing pages and more); those are on the full Sequenzy MCP server at https://api.sequenzy.com/v1/mcp or in the Sequenzy dashboard, so tell the user where to do that instead of guessing another tool.";
+    "This connector carries the everyday email marketing tools. Omit companyId to use the selected company. For A/B tests, sequence graph editing, integrations, or landing pages, point the user to https://api.sequenzy.com/v1/mcp or the Sequenzy dashboard instead of guessing a tool.";
+
+  const promptsEnabled = profile === "standard" || profile === "claude";
 
   const server = new McpServer(
     { ...SERVER_INFO, version: packageJson.version },
@@ -132,7 +131,7 @@ export function createSequenzyMcpServer(
       capabilities: {
         tools: { listChanged: false },
         resources: { listChanged: false },
-        ...(profile === "standard" ? { prompts: { listChanged: false } } : {}),
+        ...(promptsEnabled ? { prompts: { listChanged: false } } : {}),
       },
       instructions: [
         "Sequenzy AI-native email marketing MCP server: manage subscribers, campaigns, sequences, templates, and delivery stats.",
@@ -181,9 +180,7 @@ export function createSequenzyMcpServer(
           profile === "standard"
             ? PRIVATE_LIST_CACHE_HINT
             : PUBLIC_LIST_CACHE_HINT,
-        ...(profile === "standard"
-          ? { "prompts/list": PUBLIC_LIST_CACHE_HINT }
-          : {}),
+        ...(promptsEnabled ? { "prompts/list": PUBLIC_LIST_CACHE_HINT } : {}),
       },
     }
   );
@@ -239,14 +236,14 @@ export function createSequenzyMcpServer(
     );
   });
 
-  if (profile === "standard") {
+  if (promptsEnabled) {
     server.server.setRequestHandler("prompts/list", async () => {
       return { prompts: listSequenzyPrompts() };
     });
 
     server.server.setRequestHandler("prompts/get", async (request) => {
       const { name, arguments: promptArgs } = request.params;
-      return getSequenzyPrompt(name, promptArgs);
+      return getSequenzyPrompt(name, promptArgs, profile);
     });
   }
 

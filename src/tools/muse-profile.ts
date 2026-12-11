@@ -22,6 +22,7 @@ import {
 export const MUSE_TOOL_NAMES = [
   "get_account",
   "select_company",
+  "create_company",
   "get_company",
   "get_app_urls",
   "add_subscriber",
@@ -198,6 +199,67 @@ const CURATED_TOOL_DESC_MAX_CHARS = 180;
 const CURATED_PARAM_DESC_MAX_CHARS = 115;
 const CURATED_NESTED_PARAM_DESC_MAX_CHARS = 85;
 
+/**
+ * Muse-specific description rewrites for tools whose standard descriptions
+ * reference tools absent from the curated Muse surface.
+ */
+const MUSE_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
+  create_company:
+    "Create a company with a website domain (or noWebsite + name). Requires a personal account key; polls brand setup.",
+  get_account:
+    "Get your Sequenzy account information (not customer B2B accounts), available companies, API key permission scopes, and the API Keys management URL.",
+  get_sequence:
+    "Get sequence details, editable step content, and graph topology.",
+  generate_sequence:
+    "Create and save a disabled AI-generated email sequence draft from a goal. The saved draft appears in list_sequences.",
+};
+
+const MUSE_SCHEMA_TEXT_REWRITES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/from list_templates or create_template\./g, "from list_templates."],
+  [
+    /Explicit selected contacts, including frozen groups from create_campaign_for_audience\./g,
+    "Explicit selected subscriber IDs to include.",
+  ],
+  [
+    /Company category, recorded as the user's choice\.[^"]*/g,
+    "Company category (omit to let website processing detect it).",
+  ],
+];
+
+function applyMuseSchemaTextRewrites(
+  schema: JsonSchemaObject
+): JsonSchemaObject {
+  const visit = (value: unknown): unknown => {
+    if (typeof value === "string") {
+      return MUSE_SCHEMA_TEXT_REWRITES.reduce(
+        (current, [pattern, replacement]) =>
+          current.replace(pattern, replacement),
+        value
+      );
+    }
+    if (Array.isArray(value)) return value.map(visit);
+    if (value === null || typeof value !== "object") return value;
+    return Object.fromEntries(
+      Object.entries(value).map(([key, nested]) => [key, visit(nested)])
+    );
+  };
+  return visit(schema) as JsonSchemaObject;
+}
+
+function resolveMuseToolDescription(tool: Tool): string | undefined {
+  const override = MUSE_TOOL_DESCRIPTION_OVERRIDES[tool.name];
+  if (override) {
+    return override;
+  }
+  if (!tool.description) {
+    return undefined;
+  }
+  return compactToolDescription(tool.description, {
+    maxChars: CURATED_TOOL_DESC_MAX_CHARS,
+    toolName: tool.name,
+  });
+}
+
 function buildCompactProfileTools(
   tools: readonly Tool[],
   allowedNames: ReadonlySet<string>,
@@ -205,39 +267,37 @@ function buildCompactProfileTools(
 ): Tool[] {
   const compacted = tools
     .filter((tool) => allowedNames.has(tool.name))
-    .map(({ outputSchema, ...tool }) => ({
-      ...tool,
-      ...(tool.description
-        ? {
-            description: compactToolDescription(tool.description, {
-              maxChars: CURATED_TOOL_DESC_MAX_CHARS,
-              toolName: tool.name,
-            }),
+    .map(({ outputSchema, ...tool }) => {
+      const description = resolveMuseToolDescription(tool);
+      return {
+        ...tool,
+        ...(description ? { description } : {}),
+        ...(options.markAllWritesDestructive &&
+        tool.annotations &&
+        tool.annotations.readOnlyHint !== true
+          ? {
+              annotations: {
+                ...tool.annotations,
+                destructiveHint: true,
+              },
+            }
+          : {}),
+        inputSchema: compactToolSchema(
+          tool.name,
+          applyMuseSchemaTextRewrites(
+            rewriteCompactSchemaText(tool.name, tool.inputSchema)
+          ),
+          {
+            maxParamChars: CURATED_PARAM_DESC_MAX_CHARS,
+            maxNestedParamChars: CURATED_NESTED_PARAM_DESC_MAX_CHARS,
+            canonicalBlocksTool: "create_campaign",
           }
-        : {}),
-      ...(options.markAllWritesDestructive &&
-      tool.annotations &&
-      tool.annotations.readOnlyHint !== true
-        ? {
-            annotations: {
-              ...tool.annotations,
-              destructiveHint: true,
-            },
-          }
-        : {}),
-      inputSchema: compactToolSchema(
-        tool.name,
-        rewriteCompactSchemaText(tool.name, tool.inputSchema),
-        {
-          maxParamChars: CURATED_PARAM_DESC_MAX_CHARS,
-          maxNestedParamChars: CURATED_NESTED_PARAM_DESC_MAX_CHARS,
-          canonicalBlocksTool: "create_campaign",
-        }
-      ) as Tool["inputSchema"],
-      ...(outputSchema
-        ? { outputSchema: outlineOutputSchema(outputSchema, 2) }
-        : {}),
-    }));
+        ) as Tool["inputSchema"],
+        ...(outputSchema
+          ? { outputSchema: outlineOutputSchema(outputSchema, 2) }
+          : {}),
+      };
+    });
 
   return collapseRepeatedSchemasAcrossTools(
     deduplicateSiblingParamDescriptions(compacted),

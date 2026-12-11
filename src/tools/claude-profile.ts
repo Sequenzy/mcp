@@ -41,6 +41,8 @@ const CLAUDE_PARAM_DESC_MAX_CHARS = 55;
  * references to tools absent from the Claude surface.
  */
 const CLAUDE_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
+  create_company:
+    "Create a company with a website domain (or noWebsite + name). Requires a personal account key; polls brand setup.",
   get_workspace_brief:
     "Single-call workspace overview: company profile, sending readiness, usage, counts, recent campaigns, and sequences.",
   get_design_md:
@@ -197,6 +199,8 @@ const CLAUDE_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
  * never rejects deep nesting.
  */
 const CLAUDE_PARAM_OVERRIDES: Readonly<Record<string, string>> = {
+  "create_company.websiteType":
+    "Company category (omit to detect from website).",
   "create_campaign.blocks":
     "Email blocks (not with html). Types: heading/text, list/steps (never <ul>/<ol> in text), button (text, url, buttonColor/buttonTextColor), image (upload_image_asset), repeat, conditional-group, poll. Raw HTML tags: `html.` prefix. Call get_email_block_schema for full specs.",
   "create_template.blocks": "Same schema as `create_campaign.blocks`.",

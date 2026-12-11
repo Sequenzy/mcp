@@ -123,6 +123,32 @@ describe("Muse MCP profile", () => {
       "Tool is not available on this MCP surface: update_sequence"
     );
   });
+
+  it("includes create_company and contains no dangling tool references", () => {
+    const standardNames = new Set(tools.map((tool) => tool.name));
+    const museNames = new Set(museTools.map((tool) => tool.name));
+    expect(museNames.has("create_company")).toBe(true);
+
+    const dangling: Array<{ tool: string; missing: string[] }> = [];
+    for (const tool of museTools) {
+      const text = JSON.stringify({
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+      });
+      const matches = new Set(
+        [...text.matchAll(/\b([a-z]+_[a-z0-9_]+)\b/g)]
+          .map((match) => match[1])
+          .filter((name): name is string => Boolean(name))
+      );
+      const missing = [...matches].filter(
+        (name) => standardNames.has(name) && !museNames.has(name)
+      );
+      if (missing.length > 0) {
+        dangling.push({ tool: tool.name, missing });
+      }
+    }
+    expect(dangling).toEqual([]);
+  });
 });
 
 const CLAUDE_LIST_BYTE_BUDGET = 62_000;
@@ -198,6 +224,10 @@ describe("Claude MCP profile", () => {
       expect(readTool?.annotations?.readOnlyHint).toBe(true);
       expect(readTool?.annotations?.destructiveHint).toBe(false);
     }
+    const createCompany = claudeTools.find(
+      (tool) => tool.name === "create_company"
+    );
+    expect(createCompany?.annotations?.destructiveHint).toBe(true);
   });
 
   it("does not reference tools absent from the Claude surface in descriptions", () => {
@@ -362,6 +392,57 @@ describe("Claude MCP profile", () => {
           },
         ],
       });
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("exposes curated MCP prompts on the Claude profile and only references Claude tools", async () => {
+    const standardNames = new Set(tools.map((tool) => tool.name));
+    const claudeNames = new Set(claudeTools.map((tool) => tool.name));
+    const server = createSequenzyMcpServer({ profile: "claude" });
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    const client = new Client({
+      name: "claude-prompts-test",
+      version: "1.0.0",
+    });
+    await Promise.all([
+      server.connect(serverTransport),
+      client.connect(clientTransport),
+    ]);
+    try {
+      const { prompts } = await client.listPrompts();
+      expect(prompts.length).toBeGreaterThanOrEqual(6);
+      expect(prompts.map((p) => p.name)).toContain("workspace-audit");
+
+      const dangling: string[] = [];
+      for (const prompt of prompts) {
+        const requiredArgs = Object.fromEntries(
+          (prompt.arguments ?? [])
+            .filter((arg) => arg.required)
+            .map((arg) => [arg.name, "test-value"])
+        );
+        const rendered = await client.getPrompt({
+          name: prompt.name,
+          arguments: requiredArgs,
+        });
+        const text = rendered.messages
+          .map((m) => (m.content.type === "text" ? m.content.text : ""))
+          .join("\n");
+        for (const match of text.matchAll(/\b([a-z]+_[a-z0-9_]+)\b/g)) {
+          const mentioned = match[1];
+          if (
+            mentioned &&
+            standardNames.has(mentioned) &&
+            !claudeNames.has(mentioned)
+          ) {
+            dangling.push(`${prompt.name} -> ${mentioned}`);
+          }
+        }
+      }
+      expect(dangling).toEqual([]);
     } finally {
       await client.close();
       await server.close();
