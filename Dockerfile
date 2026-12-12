@@ -6,7 +6,7 @@ COPY src ./src
 RUN bun install
 RUN bun run build
 
-FROM node:22-alpine
+FROM node:25-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 ENV SEQUENZY_API_URL=https://api.sequenzy.com
