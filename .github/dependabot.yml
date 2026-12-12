@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # Package dependencies are mirrored from the monorepo. The Dockerfile lives here.
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
