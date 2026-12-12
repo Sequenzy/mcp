@@ -524,7 +524,7 @@ export const sequencePathStepConfigSchema = {
     fieldName: {
       type: "string",
       description:
-        "logic_condition: subscriber attribute name/path for field comparisons.",
+        "logic_condition: subscriber attribute or trigger field such as event.subscription[0].event or event.subscription[].event for any item.",
     },
     fieldValue: {
       type: "string",
@@ -1058,7 +1058,8 @@ export const sequenceBranchConditionSchema = {
     },
     fieldName: {
       type: "string",
-      description: "Subscriber attribute name/path for field conditions.",
+      description:
+        "Subscriber attribute or entry event field for field conditions. Use event.subscription[0].event to read the first subscription or event.subscription[].event to match any item.",
     },
     fieldValue: {
       type: "string",

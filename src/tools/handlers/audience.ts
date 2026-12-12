@@ -250,9 +250,12 @@ export async function handleAudienceTools(
 
     case "list_segments": {
       const companyId = args.companyId as string | undefined;
+      const includeCounts = args.includeCounts === true;
       result = await apiRequest(
         "GET",
-        "/api/v1/segments",
+        includeCounts
+          ? "/api/v1/segments?includeCounts=true"
+          : "/api/v1/segments",
         undefined,
         companyId
       );

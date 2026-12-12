@@ -1265,6 +1265,38 @@ describe("subscriber MCP tools", () => {
     });
   });
 
+  it("updates subscriber email via newEmail on update_subscriber", async () => {
+    mockApiRequest.mockResolvedValueOnce({ success: true });
+
+    await handleToolCall("update_subscriber", {
+      companyId: "comp_123",
+      email: "old@example.com",
+      newEmail: "  new@example.com  ",
+    });
+
+    expect(mockApiRequest.mock.calls).toHaveLength(1);
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "PATCH",
+      "/api/v1/subscribers/old%40example.com",
+      { email: "new@example.com" },
+      "comp_123"
+    );
+  });
+
+  it("rejects empty newEmail on update_subscriber before fetching tags", async () => {
+    const result = await handleToolCall("update_subscriber", {
+      email: "old@example.com",
+      newEmail: "   ",
+      addTags: ["vip"],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain(
+      "`newEmail` must be a non-empty string"
+    );
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
+
   it("updates the native phone field on update_subscriber", async () => {
     mockApiRequest.mockResolvedValueOnce({ success: true });
 

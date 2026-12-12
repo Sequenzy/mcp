@@ -32,7 +32,7 @@ export const sequenceEditingToolDefinitions: Tool[] = [
   {
     name: "update_sequence",
     description:
-      "Update an existing sequence: both its settings and its steps. Sequence-level settings live directly on this tool - name, description, labels, trigger (with its trigger-specific field), enrollmentMode plus enrollmentFieldPath, enrollmentPaused, userCancellable, activeSubscribersOnly, sendToNotSubscribed, stopCondition, sendingWindow, frequencyCapEnabled, bccEmails, and the sender/reply identity. This is the only way to change enrollmentMode after create_sequence, so use it to move a tag- or event-triggered sequence off the default 'unlimited' re-entry to 'one_time' or 'matching_field'. To target a specific existing step, use IDs returned by get_sequence. The emails/steps arrays edit email steps, smsSteps edits SMS steps, and subscriberUpdateSteps replaces the config of action_update_attributes steps. The emails/steps arrays reach action_email steps only: an action_ab_test step keeps its copy on the A/B test variants, so read variant blocks from get_sequence.sequence.emails[].abTest.variants and change each variant with update_ab_test_variant. If update_ab_test_variant is not in the tool list, enable it on the Sequenzy connector rather than writing through update_template. To insert new linear steps, use insertSteps with an afterNodeId from get_sequence; omit afterNodeId only to append to an unambiguous linear tail. Deleting a step immediately moves parked recipients to its unique surviving successor, or completes them when no successor remains; inspect migratedRecipientCount and completedRecipientCount in the returned sequence. For active sequences, structural changes such as insertSteps or branch require confirmStructuralChange:true after the user confirms the live-flow impact. When the user wants to review changes before they go live (especially on an active sequence), prefer create_sequence_draft + get_sequence_definition(includeIds: true) and share the returned reviewUrl instead of mutating live directly.",
+      "Update an existing sequence: both its settings and its steps. Sequence-level settings live directly on this tool - name, publicName, description, labels, trigger (with its trigger-specific field), enrollmentMode plus enrollmentFieldPath, enrollmentPaused, userCancellable, activeSubscribersOnly, sendToNotSubscribed, stopCondition, sendingWindow, frequencyCapEnabled, bccEmails, and the sender/reply identity. This is the only way to change enrollmentMode after create_sequence, so use it to move a tag- or event-triggered sequence off the default 'unlimited' re-entry to 'one_time' or 'matching_field'. To target a specific existing step, use IDs returned by get_sequence. The emails/steps arrays edit email steps, smsSteps edits SMS steps, and subscriberUpdateSteps replaces the config of action_update_attributes steps. The emails/steps arrays reach action_email steps only: an action_ab_test step keeps its copy on the A/B test variants, so read variant blocks from get_sequence.sequence.emails[].abTest.variants and change each variant with update_ab_test_variant. If update_ab_test_variant is not in the tool list, enable it on the Sequenzy connector rather than writing through update_template. To insert new linear steps, use insertSteps with an afterNodeId from get_sequence; omit afterNodeId only to append to an unambiguous linear tail. Deleting a step immediately moves parked recipients to its unique surviving successor, or completes them when no successor remains; inspect migratedRecipientCount and completedRecipientCount in the returned sequence. For active sequences, structural changes such as insertSteps or branch require confirmStructuralChange:true after the user confirms the live-flow impact. When the user wants to review changes before they go live (especially on an active sequence), prefer create_sequence_draft + get_sequence_definition(includeIds: true) and share the returned reviewUrl instead of mutating live directly.",
     inputSchema: {
       type: "object",
       properties: {
@@ -57,6 +57,17 @@ export const sequenceEditingToolDefinitions: Tool[] = [
           type: "boolean",
           description:
             "Whether subscribers may cancel their own active enrollment.",
+        },
+        publicName: {
+          type: ["string", "null"],
+          maxLength: 255,
+          description:
+            "Optional subscriber-facing display name shown on the unsubscribe/preferences page when userCancellable is enabled. Pass null or blank (or clearPublicName: true) to fall back to the sequence name.",
+        },
+        clearPublicName: {
+          type: "boolean",
+          description:
+            "Set true to clear the public display name so subscribers see the sequence name instead. Do not provide this together with publicName.",
         },
         activeSubscribersOnly: {
           type: "boolean",
@@ -1297,7 +1308,7 @@ export const sequenceEditingToolDefinitions: Tool[] = [
         fieldName: {
           type: "string",
           description:
-            "Field for field_* conditions: contact attribute (e.g. plan), trigger event data (event.<path>, e.g. event.action), or primary organization attribute (organization.<field>) when Organizations are enabled.",
+            "Field for field_* conditions: contact attribute (e.g. plan), trigger event data (event.<path>, e.g. event.action, event.subscription[0].event for the first item, or event.subscription[].event for any item), or primary organization attribute (organization.<field>) when Organizations are enabled.",
         },
         fieldValue: {
           type: "string",
@@ -1445,20 +1456,25 @@ export const sequenceEditingToolDefinitions: Tool[] = [
   {
     name: "duplicate_sequence",
     description:
-      "Create an independent draft copy of a sequence, including its graph, email templates, and sequence A/B tests. The original is not changed.",
+      "Create an independent draft copy of a sequence, including its graph, email templates, localizations, and sequence A/B tests. The original is not changed. Pass targetCompanyId to copy into another workspace you have edit access to (workspace-scoped IDs are cleared and tags are remapped by name).",
     inputSchema: {
       type: "object",
       properties: {
         companyId: {
           type: "string",
           description:
-            "Company ID. If not provided, uses the currently selected company.",
+            "Source company ID. If not provided, uses the currently selected company.",
         },
         sequenceId: { type: "string", description: "Sequence ID to copy." },
         name: {
           type: "string",
           description:
-            "Optional name for the copy. Defaults to the original name plus (Copy).",
+            "Optional name for the copy. Defaults to the original name plus (Copy) in the same workspace, or the original name when duplicating to another workspace.",
+        },
+        targetCompanyId: {
+          type: "string",
+          description:
+            "Optional target workspace/company ID to duplicate the sequence into as a draft. Requires a personal account key with edit access to both workspaces.",
         },
       },
       required: ["sequenceId"],

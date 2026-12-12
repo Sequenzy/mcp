@@ -380,6 +380,12 @@ export const sequenceBasicToolDefinitions: Tool[] = [
           description:
             "Whether subscribers may cancel their own active enrollment.",
         },
+        publicName: {
+          type: ["string", "null"],
+          maxLength: 255,
+          description:
+            "Optional subscriber-facing display name shown on the unsubscribe/preferences page when userCancellable is enabled. Falls back to the sequence name when omitted or blank.",
+        },
         activeSubscribersOnly: {
           type: "boolean",
           description:

@@ -393,7 +393,7 @@ function buildOpenAiToolProfile(
     get_account:
       "Get your Sequenzy account: accessible workspaces, selected company, and connection scopes. This is not your customers' B2B accounts; use list_accounts for those.",
     get_sequence_inbound_webhook:
-      "Read non-secret mapping, sample payload, setup status, and dashboard URL for a sequence inbound webhook. The credential-bearing endpoint URL is omitted here.",
+      "Read non-secret mapping, sample payload, setup status, condition outcomes, and dashboard URL for a sequence inbound webhook. The credential-bearing endpoint URL is omitted here.",
     configure_sequence_inbound_webhook:
       "Create or update the mapping and sample for a sequence inbound_webhook trigger. The response omits the endpoint secret and credential-bearing URL; copy it from the returned dashboard URL.",
     check_email:
@@ -592,6 +592,14 @@ function sanitizeOutputValue(
   for (const [key, nestedValue] of Object.entries(record)) {
     const normalizedKey = normalizeFieldName(key);
     if (isOmittedOutputField(key)) continue;
+    // A mapped alias can hide the source of a restricted webhook value.
+    // Keep the decision only, without replaying payload fields under aliases.
+    if (
+      ctx.toolName === "get_sequence_inbound_webhook" &&
+      ctx.key === "conditionPreviews" &&
+      key === "results"
+    )
+      continue;
     if (
       SECRET_ENDPOINT_TOOLS.has(ctx.toolName) &&
       ctx.path === "webhook" &&

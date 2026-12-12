@@ -935,7 +935,7 @@ abandonment or price-drop settings. Timing values must be positive;
 | `create_subscriber_import`     | Queue up to 5,000 full CRM records with optional `enrollSequenceIds` and retry-safe `idempotencyKey`; email-hygiene checks run separately.          |
 | `get_subscriber_import`        | Read progress, row outcome counts, and failure summaries for a queued import.                                                                       |
 | `preview_subscriber_sequences` | Read-only preview of active sequences that would start when adding a contact with the given `listIds` and `tags`; requires `sequences:read`.        |
-| `update_subscriber`           | Update native profile and phone fields, SMS consent, attributes, tags, or global status.                                                           |
+| `update_subscriber`           | Update email (`newEmail`), native profile and phone fields, SMS consent, attributes, tags, or global status.                                        |
 | `remove_subscriber`           | Unsubscribe while preserving suppression history, or permanently delete only with `hardDelete: true`.                                              |
 | `get_subscriber`              | Fetch subscriber details by email or external ID.                                                                                                  |
 | `list_subscriber_attributes`  | List custom attribute names in use with value type, list flag, example, and sampled-contact count; use before setting attributes.                  |
@@ -1103,7 +1103,7 @@ origin.
 | `delete_list`                  | Delete a subscriber list.                                   |
 | `add_subscribers_to_list`      | Add up to 500 subscribers to a list from an email array.    |
 | `remove_subscribers_from_list` | Remove up to 500 subscribers from a list.                   |
-| `list_segments`                | List saved segments and counts.                             |
+| `list_segments`                | List saved segments (cached counts or `includeCounts`).     |
 | `create_segment`               | Create nested or same-element array-filtered segments.      |
 | `update_segment`               | Update segment name, filters, root group, or join operator. |
 | `delete_segment`               | Delete a segment (requires `segments:delete`); returns the sequences, unsent and live in-app campaigns, segments and ad audience syncs that used it. |
@@ -1842,7 +1842,7 @@ propagate.
 | `simulate_sequence`                      | Dry-run current matches, activation readiness, and an optional contact's branch path without enrolling or sending.                                                                                                                                      |
 | `enable_sequence`                        | Activate a sequence.                                                                                                                                                                                                                                    |
 | `disable_sequence`                       | Freeze a sequence, blocking new enrollments and holding current recipients.                                                                                                                                                                             |
-| `duplicate_sequence`                     | Create an independent draft copy of the graph, emails, and sequence A/B tests.                                                                                                                                                                          |
+| `duplicate_sequence`                     | Create an independent draft copy of the graph, emails, localizations, and sequence A/B tests, optionally into another workspace (`targetCompanyId`).                                                                                                      |
 | `create_sequence_from_example`           | Clone a public email gallery sequence into a draft with the example's trigger and timing; AI writes each email in the background.                                                                                                                       |
 | `list_sequence_templates` | List the dashboard's ready-made sequence templates for the company category, including push-first mobile app journeys (channels, trigger event, goal, quiet hours). |
 | `create_sequence_from_template` | Create a draft sequence from a template id exactly as the dashboard does: push-first branch with email fallback, daytime waits, stop condition and attribution goal. |
@@ -1854,7 +1854,7 @@ propagate.
 | `update_sequence_goal`                   | Update a persisted sequence conversion goal.                                                                                                                                                                                                            |
 | `delete_sequence_goal`                   | Delete a persisted sequence conversion goal.                                                                                                                                                                                                            |
 | `get_sequence_inbound_webhook`           | Read the inbound URL, setup state, sample, mapping, and `mappingCheck` (whether the mapping finds an email in the last payload) on standard MCP; the OpenAI route removes the credential-bearing URL.                                                                                                                            |
-| `configure_sequence_inbound_webhook`     | Configure the endpoint, field mapping, and sample, and return `mappingCheck`; the OpenAI route removes the credential-bearing URL from its result.                                                                                                                                 |
+| `configure_sequence_inbound_webhook`     | Configure the endpoint, field mapping, sample, and `optInMode` (`default` or `confirmed` to skip workspace double opt-in for brand-new contacts), and return `mappingCheck`; the OpenAI route removes the credential-bearing URL from its result. |
 | `rotate_sequence_inbound_webhook_secret` | Rotate an inbound sequence endpoint's secret and return its replacement URL on standard MCP; omitted from the OpenAI-reviewed route.                                                                                                                    |
 | `pause_sequence_enrollments`             | Stop new enrollments for an active sequence while current recipients continue.                                                                                                                                                                          |
 | `resume_sequence_enrollments`            | Reopen new enrollments for an active sequence without changing current recipients.                                                                                                                                                                      |
@@ -1875,7 +1875,7 @@ propagate.
 Sequence creation supports:
 
 - Name-only creation for a blank, disabled trigger-to-completion draft matching the dashboard.
-- Dashboard metadata and delivery settings: `description`, `labels`, `userCancellable`, sequence BCC, and From/Reply-To identity.
+- Dashboard metadata and delivery settings: `description`, `labels`, `userCancellable`, `publicName`, sequence BCC, and From/Reply-To identity.
 - `activeSubscribersOnly: true` keeps unsubscribed and bounced contacts out of the sequence. By default they still enter so non-marketing steps run, and only their marketing emails are skipped. `update_sequence` accepts the same field.
 - `sendToNotSubscribed` controls whether marketing emails also go to contacts with status `not_subscribed`: people you know about who never opted in to marketing and never unsubscribed, such as shoppers who started a checkout. Omit it to use the default for the trigger: `true` for sequences triggered by `ecommerce.checkout_started`, `false` for everything else. On `update_sequence`, `null` goes back to that default. Sequence results return the value in effect.
 - `trigger: "contact_added"` with `listId`, several `listIds`, or `listScope`:
@@ -1985,6 +1985,20 @@ Example Update Subscriber step:
 Number and boolean values must be literals or one standalone merge tag. Use
 `update_sequence.subscriberUpdateSteps` with an `action_update_attributes`
 node ID from `get_sequence` to replace an existing step's config.
+
+To route one webhook to different tag actions, use `update_sequence.branch` or
+`insert_sequence_step` with `type: "logic_branch"`. Set `conditionType` to
+`field_equals`, `fieldName` to `event.subscription[0].event`, and `fieldValue`
+to `canceled` or `subscribed` on separate paths. Put `action_add_tag` and
+`action_remove_tag` steps on the matching paths and route unknown values to
+completion with `elseTargetNodeId`. In Update Subscriber, use
+`{{event.subscription[0].plan}}` to copy the first item's plan. A missing
+value without a fallback leaves the field unchanged.
+
+Use `event.subscription[].event` to match any item, with the first matching
+path winning. Read `conditionPreviews` from `get_sequence_inbound_webhook` for
+saved sample values and per-step outcomes, or `null` if no sample is saved.
+The OpenAI profile returns outcomes only. This preview runs no actions.
 
 Sequence updates support `insertSteps` for adding new linear steps after a `nodeId` returned by `get_sequence`. Omit `afterNodeId` only when appending to a sequence with exactly one linear tail. `insertSteps` supports addable steps that do not require companion records, such as email, delay, tag/list actions, attribute updates, discounts, conditions, wait-for-event and wait-until steps, outbound webhooks, and AI steps. An `action_ai` step requires a merge-tag `prompt`, unique `resultKey`, and one or more `outputFields`; later steps read generated or fallback text with `{{ai.KEY.field}}`. Combined output-field limits must fit the step's 2000-token response budget. Use `includeTags`, `includeEventProperties`, or `includeAttributes` to opt specific contact context into generation, and `onError` (`continue`, `exit`, or `fail`) to choose failure behavior. Use `branch` for multi-path if/else branches; provide either `branch` or `insertSteps`, not both. Branch conditions support tag presence and absence checks with `has_tag` and `does_not_have_tag`, plus lists, saved segments, sequence membership (`in_sequence`, `not_in_sequence`, `completed_sequence`, `not_completed_sequence`, each taking `automationId` for another sequence in the same company), events, clicked links, and field comparisons. Each branch path may provide new `steps`, an existing `targetNodeId`, or both; the fallback uses `elseSteps` and/or `elseTargetNodeId`. A target can be the completion node returned by `get_sequence`, so one atomic request can route replies to completion and Else to an existing follow-up. The `emails` and `steps` arrays edit ordinary `action_email` steps by `nodeId`, `emailId`, or array order. `get_sequence.sequence.emails` also includes `action_ab_test` entries; with `ab_tests:read`, each `abTest.variants[]` entry contains the variant ID, subject, preview text, and block count. Call `get_ab_test` for full variant bodies before auditing or rewriting copy. A positional update landing on one is rejected, and its copy must be changed per variant with `update_ab_test_variant`; do not retry through `update_template` or `update_sequence_node`. Use `insertSteps` to create new steps and include a step-level `delay`, `delayMs`, `waitUntil`, or `waitUntilWeekday` when the inserted email needs a timer. `waitUntil` accepts a date `field` plus optional `source` (`event`, the default, reads the trigger event; `attribute` reads the contact's custom attributes), `offset`, `direction` (`before` or `after`), `missingAction` (`continue` or `exit`), and `pastAction` (`continue`, the default, `skip`, or `exit`) for dates that already passed when the contact reaches the wait. `waitUntilWeekday` accepts `day` or `days`, `startTime`, optional `endTime` (default `24:00`), an IANA `timezone`, and optional `timezoneSource` (`fixed`, the default, or `subscriber` to use each contact's own timezone with `timezone` as the fallback); contacts already inside the window continue immediately. For active sequences, pass `confirmStructuralChange: true` with `insertSteps` or `branch` only after confirming the live-flow impact.
 
@@ -2331,9 +2345,9 @@ that reuses the key, so it is not an exact historical drill-down.
 | `list_webhook_deliveries`         | List recent delivery attempts for a webhook.                                                                                 |
 | `replay_webhook_delivery`         | Replay a webhook delivery.                                                                                                   |
 | `list_inbound_webhooks`           | List workspace inbound webhooks with status, enabled state, masked secret prefix, and attached sequence summary.             |
-| `create_inbound_webhook`          | Create a standalone workspace inbound webhook URL (optionally from an app preset like `cal-com` / `booking_created`).        |
+| `create_inbound_webhook`          | Create a standalone workspace inbound webhook URL (optionally from an app preset like `cal-com` / `booking_created` or with `optInMode: "confirmed"` to skip workspace double opt-in for brand-new contacts). |
 | `get_inbound_webhook`             | Read one workspace inbound webhook, including its ingest URL, field mapping, sample payload, and mappingCheck.               |
-| `update_inbound_webhook`          | Update an inbound webhook's name, standalone base eventName, `isEnabled` pause/resume state, field mapping, or sample.       |
+| `update_inbound_webhook`          | Update an inbound webhook's name, standalone base eventName, `isEnabled` pause/resume state, `optInMode`, field mapping, or sample. |
 | `rotate_inbound_webhook_secret`   | Rotate an inbound webhook's secret URL; the previous URL stops working immediately.                                          |
 | `detach_inbound_webhook`          | Detach a sequence-attached inbound webhook to standalone mode and switch the host sequence trigger to `event_received`.      |
 | `list_inbound_webhook_deliveries` | List recent inbound webhook delivery logs (last 14 days) with status, event name, extracted email, error, and payload preview.|

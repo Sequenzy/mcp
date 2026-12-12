@@ -84,7 +84,7 @@ const CLAUDE_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
   preview_subscriber_sequences:
     "Preview active sequences that would enroll a contact with given lists/tags.",
   update_subscriber:
-    "Update subscriber profile, phone, status, attributes, or tags.",
+    "Update subscriber email, profile, phone, status, attributes, or tags.",
   remove_subscriber:
     "Unsubscribe a subscriber (keeps record/suppression). hardDelete true permanently deletes contact and history (cannot be undone).",
   get_subscriber:

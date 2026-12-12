@@ -72,6 +72,7 @@ describe("OpenAI-approved tool definitions", () => {
 
   it("keeps create_sequence and update_sequence on their approved OpenAI fields", () => {
     const heldFields = [
+      "publicName",
       "sendToNotSubscribed",
       "fieldName",
       "fieldOperator",
@@ -101,6 +102,18 @@ describe("OpenAI-approved tool definitions", () => {
       for (const field of heldFields) {
         expect(inputProperty("openai", toolName, field)).toBeUndefined();
         expect(inputProperty("standard", toolName, field)).toBeDefined();
+      }
+      if (toolName === "update_sequence") {
+        expect(
+          inputProperty("openai", toolName, "clearPublicName")
+        ).toBeUndefined();
+        expect(
+          inputProperty("standard", toolName, "clearPublicName")
+        ).toBeDefined();
+        const openAiUpdateTool = getToolsForProfile(tools, "openai").find(
+          (candidate) => candidate.name === "update_sequence"
+        );
+        expect(openAiUpdateTool?.description).not.toContain("publicName");
       }
 
       // Approved trigger keeps the full notice and subsequent data-bearing

@@ -15,7 +15,7 @@ export const sequenceInboundWebhookToolDefinitions: Tool[] = [
   {
     name: "get_sequence_inbound_webhook",
     description:
-      "Read the usable URL, mapping, sample payload, and setup status for a sequence inbound webhook. mappingCheck reports whether the mapping finds an email in the last received payload: email_not_found means webhooks are answered but skipped without creating subscribers, and missingFields lists mapped paths absent from that payload.",
+      "Read the usable URL, mapping, sample payload, and setup status for a sequence inbound webhook. conditionPreviews shows the saved sample values and first matching path for each trigger-data decision, including any-item fields such as event.subscription[].event. mappingCheck reports whether the mapping finds an email in the last received payload: email_not_found means webhooks are answered but skipped without creating subscribers, and missingFields lists mapped paths absent from that payload.",
     inputSchema: {
       type: "object",
       properties: baseProperties,
@@ -80,6 +80,12 @@ export const sequenceInboundWebhookToolDefinitions: Tool[] = [
         clearSamplePayload: {
           type: "boolean",
           description: "Set true to clear the saved sample payload.",
+        },
+        optInMode: {
+          type: "string",
+          enum: ["default", "confirmed"],
+          description:
+            "Double opt-in behavior for brand-new contacts created by this webhook. Use 'confirmed' to skip workspace double opt-in for trusted purchase/sync webhooks (never reactivates existing unsubscribed/bounced contacts or suppressed addresses), or 'default' to follow workspace double opt-in.",
         },
       },
       required: ["sequenceId"],

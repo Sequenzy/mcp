@@ -10234,6 +10234,72 @@ describe("update_sequence tool", () => {
     expect(mockApiRequest).not.toHaveBeenCalled();
   });
 
+  it("forwards publicName and maps clearPublicName to null on update_sequence", async () => {
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      sequence: {
+        id: "seq_123",
+        name: "Internal Win-back",
+        publicName: "Account Check-In",
+        status: "draft",
+      },
+    });
+
+    const setResult = await handleToolCall("update_sequence", {
+      companyId: "comp_123",
+      sequenceId: "seq_123",
+      publicName: "Account Check-In",
+    });
+
+    expect(setResult.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "PUT",
+      "/api/v1/sequences/seq_123",
+      { publicName: "Account Check-In" },
+      "comp_123"
+    );
+
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      sequence: {
+        id: "seq_123",
+        name: "Internal Win-back",
+        publicName: null,
+        status: "draft",
+      },
+    });
+
+    const clearResult = await handleToolCall("update_sequence", {
+      companyId: "comp_123",
+      sequenceId: "seq_123",
+      clearPublicName: true,
+    });
+
+    expect(clearResult.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "PUT",
+      "/api/v1/sequences/seq_123",
+      { publicName: null },
+      "comp_123"
+    );
+  });
+
+  it("rejects clearPublicName with publicName before hitting the API", async () => {
+    const result = await handleToolCall("update_sequence", {
+      companyId: "comp_123",
+      sequenceId: "seq_123",
+      publicName: "Friendly Name",
+      clearPublicName: true,
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.type).toBe("text");
+    expect(result.content[0]?.text).toContain(
+      "Provide either `publicName` or `clearPublicName` when calling `update_sequence`, not both."
+    );
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
+
   it("rejects clearSendingWindow with sendingWindow before hitting the API", async () => {
     const result = await handleToolCall("update_sequence", {
       companyId: "comp_123",
@@ -11749,6 +11815,26 @@ describe("sequence list lifecycle tools", () => {
     );
   });
 
+  it("duplicates a sequence into another workspace when targetCompanyId is provided", async () => {
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      sequence: { id: "seq_copy", companyId: "comp_target", status: "draft" },
+    });
+
+    await handleToolCall("duplicate_sequence", {
+      companyId: "comp_source",
+      sequenceId: "seq_123",
+      targetCompanyId: "comp_target",
+    });
+
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "POST",
+      "/api/v1/sequences/seq_123/duplicate",
+      { targetCompanyId: "comp_target" },
+      "comp_source"
+    );
+  });
+
   it("archives and restores a sequence", async () => {
     mockApiRequest.mockResolvedValue({
       success: true,
@@ -12144,6 +12230,31 @@ describe("sequence inbound webhook tools", () => {
     );
   });
 
+  it("reads saved webhook condition previews with the endpoint", async () => {
+    const tool = tools.find(
+      (candidate) => candidate.name === "get_sequence_inbound_webhook"
+    );
+    expect(tool?.description).toContain("conditionPreviews");
+    const conditionPreviews = [
+      {
+        nodeId: "branch",
+        outcome: "path_2",
+        results: [{ path: "items[].id", value: "1, 2", passed: true }],
+      },
+    ];
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      webhook: {},
+      conditionPreviews,
+    });
+    const result = await handleToolCall("get_sequence_inbound_webhook", {
+      companyId: "comp_123",
+      sequenceId: "seq_123",
+    });
+    expect(result.isError).not.toBe(true);
+    expect(result.content[0]?.text).toContain("path_2");
+  });
+
   it("configures and rotates the sequence endpoint", async () => {
     mockApiRequest.mockResolvedValue({ success: true, webhook: {} });
     await handleToolCall("configure_sequence_inbound_webhook", {
@@ -12194,6 +12305,42 @@ describe("sequence inbound webhook tools", () => {
     );
     expect(mockApiRequest).not.toHaveBeenCalled();
   });
+
+  it.each(["[0]", "[]"])(
+    "documents and forwards subscription%s alongside branch actions",
+    async (index) => {
+      const tool = tools.find((entry) => entry.name === "insert_sequence_step");
+      expect(
+        JSON.stringify(tool?.inputSchema.properties?.["branches"])
+      ).toContain(`event.subscription${index}.event`);
+      const branches = [
+        {
+          conditionType: "field_equals",
+          fieldName: `event.subscription${index}.event`,
+          fieldValue: "subscribed",
+          steps: [
+            {
+              nodeType: "action_add_tag",
+              config: { tagName: "active-member" },
+            },
+          ],
+        },
+      ];
+      mockApiRequest.mockResolvedValue({ success: true });
+      const result = await handleToolCall("insert_sequence_step", {
+        companyId: "comp_123",
+        sequenceId: "seq_123",
+        type: "logic_branch",
+        afterNodeId: "node_trigger",
+        branches,
+        elseTargetNodeId: "node_complete",
+      });
+      expect(result.isError).not.toBe(true);
+      expect(mockApiRequest.mock.calls[0]?.[2]).toMatchObject({
+        branch: { branches },
+      });
+    }
+  );
 
   it("forwards emailFallbacks, eventNamePath, and eventNamePrefix and accepts richer branch field operators", async () => {
     mockApiRequest.mockResolvedValue({ success: true, webhook: {} });
@@ -13292,6 +13439,30 @@ describe("create_segment tool", () => {
       expect(result.content[0]?.text).toContain(invalidFilter.expected);
       expect(mockApiRequest).not.toHaveBeenCalled();
     }
+  });
+
+  it("passes includeCounts through on list_segments only when explicitly enabled", async () => {
+    mockApiRequest.mockResolvedValue({ success: true, segments: [] });
+
+    await handleToolCall("list_segments", { companyId: "comp_123" });
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "GET",
+      "/api/v1/segments",
+      undefined,
+      "comp_123"
+    );
+
+    mockApiRequest.mockClear();
+    await handleToolCall("list_segments", {
+      companyId: "comp_123",
+      includeCounts: true,
+    });
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "GET",
+      "/api/v1/segments?includeCounts=true",
+      undefined,
+      "comp_123"
+    );
   });
 
   it("passes filterJoinOperator through to the API", async () => {

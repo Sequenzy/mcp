@@ -3029,6 +3029,12 @@ export const outputPropertiesByToolName: Record<
     goalId: stringOutputProperty("Deleted sequence goal ID."),
   },
   get_sequence_inbound_webhook: {
+    conditionPreviews: {
+      ...arrayOutputProperty(
+        "Saved trigger condition results per node, null without a sample. Outcomes are path_1, path_2, etc., else, match, no_match or null when undecidable."
+      ),
+      type: ["array", "null"],
+    },
     webhook: resourceOutputProperty("sequence inbound webhook"),
   },
   configure_sequence_inbound_webhook: {

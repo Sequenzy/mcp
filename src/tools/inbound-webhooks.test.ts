@@ -143,4 +143,44 @@ describe("inbound webhook MCP tools", () => {
     expect(conflictRes.isError).toBe(true);
     expect(mockApiRequest).not.toHaveBeenCalled();
   });
+
+  it("forwards optInMode on create_inbound_webhook and update_inbound_webhook and rejects invalid values", async () => {
+    await handleToolCall("create_inbound_webhook", {
+      companyId: "comp_1",
+      name: "MemberPress",
+      eventName: "memberpress",
+      optInMode: "confirmed",
+    });
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "POST",
+      "/api/v1/inbound-webhooks",
+      {
+        name: "MemberPress",
+        eventName: "memberpress",
+        optInMode: "confirmed",
+      },
+      "comp_1"
+    );
+
+    mockApiRequest.mockClear();
+    await handleToolCall("update_inbound_webhook", {
+      companyId: "comp_1",
+      webhookId: "iwh_1",
+      optInMode: "default",
+    });
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "PATCH",
+      "/api/v1/inbound-webhooks/iwh_1",
+      { optInMode: "default" },
+      "comp_1"
+    );
+
+    mockApiRequest.mockClear();
+    const bad = (await handleToolCall("update_inbound_webhook", {
+      webhookId: "iwh_1",
+      optInMode: "double_opt_in",
+    })) as { isError?: boolean };
+    expect(bad.isError).toBe(true);
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
 });

@@ -611,10 +611,14 @@ export async function handleSequenceTools(
         "sequenceId"
       );
       const name = optionalString(args, "name");
+      const targetCompanyId = optionalString(args, "targetCompanyId");
+      const body: Record<string, string> = {};
+      if (name !== undefined) body.name = name;
+      if (targetCompanyId !== undefined) body.targetCompanyId = targetCompanyId;
       result = await apiRequest(
         "POST",
         `/api/v1/sequences/${encodeURIComponent(sequenceId)}/duplicate`,
-        name === undefined ? undefined : { name },
+        Object.keys(body).length > 0 ? body : undefined,
         companyId
       );
       break;
@@ -977,6 +981,16 @@ export async function handleSequenceTools(
       }
       const isConfigure = name === "configure_sequence_inbound_webhook";
       const isRotate = name === "rotate_sequence_inbound_webhook_secret";
+      if (
+        isConfigure &&
+        args.optInMode !== undefined &&
+        args.optInMode !== "default" &&
+        args.optInMode !== "confirmed"
+      ) {
+        throw new Error(
+          "`optInMode` must be 'default' or 'confirmed' when calling `configure_sequence_inbound_webhook`."
+        );
+      }
       const body = isConfigure
         ? {
             ...(args.clearFieldMapping === true
@@ -989,6 +1003,9 @@ export async function handleSequenceTools(
               : args.samplePayload !== undefined
                 ? { samplePayload: args.samplePayload }
                 : {}),
+            ...(args.optInMode !== undefined
+              ? { optInMode: args.optInMode }
+              : {}),
           }
         : undefined;
       result = await apiRequest(

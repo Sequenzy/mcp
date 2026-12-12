@@ -297,7 +297,7 @@ export const subscriberToolDefinitions: Tool[] = [
   {
     name: "update_subscriber",
     description:
-      "Update an existing subscriber's profile, phone, status, attributes, or tags. Names and phones are native profile fields - set them here rather than as custom attributes. Setting status to unsubscribed suppresses the contact from all marketing, deactivates list memberships, and cancels active sequence enrollments while preserving the record and suppression history. Without automations:trigger, added tags start no sequence (sequenceTriggersRan false).",
+      "Update an existing subscriber's email address, profile, phone, status, attributes, or tags. Names and phones are native profile fields - set them here rather than as custom attributes. Setting status to unsubscribed suppresses the contact from all marketing, deactivates list memberships, and cancels active sequence enrollments while preserving the record and suppression history. Without automations:trigger, added tags start no sequence (sequenceTriggersRan false).",
     inputSchema: {
       type: "object",
       properties: {
@@ -310,6 +310,11 @@ export const subscriberToolDefinitions: Tool[] = [
           type: "string",
           description:
             "Subscriber email address. Provide email or externalId to identify the subscriber.",
+        },
+        newEmail: {
+          type: "string",
+          description:
+            "New delivery email address for the subscriber. Normalized to lowercase; fails with 409 if another subscriber in the workspace already uses it, or 400 if invalid or suppressed.",
         },
         externalId: {
           type: "string",

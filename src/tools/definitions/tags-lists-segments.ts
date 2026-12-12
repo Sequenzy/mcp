@@ -310,7 +310,7 @@ export const tagListSegmentToolDefinitions: Tool[] = [
   {
     name: "list_segments",
     description:
-      "List every saved segment in the company with its ID and name. Use the IDs with get_segment_count, search_subscribers segmentId, or campaign targeting.",
+      "List every saved segment in the company with its ID, name, and filter rules. By default, subscriber counts are served from cache when available (marked approximate with countedAt) or returned as null with countUnavailable: true. Pass includeCounts: true for best-effort live counts on a per-segment time budget, or call get_segment_count for an exact single-segment count. Use the IDs with get_segment_count, search_subscribers segmentId, or campaign targeting.",
     inputSchema: {
       type: "object",
       properties: {
@@ -318,6 +318,11 @@ export const tagListSegmentToolDefinitions: Tool[] = [
           type: "string",
           description:
             "Company ID to list segments for. If not provided, uses the currently selected company.",
+        },
+        includeCounts: {
+          type: "boolean",
+          description:
+            "When true, computes live subscriber counts per segment on a best-effort time budget (slow or failing segments return null with countUnavailable: true instead of failing the request). Defaults to false.",
         },
       },
     },

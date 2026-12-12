@@ -1059,6 +1059,11 @@ export function buildUpdateSequenceBody(
       "Provide either `bccEmails` or `clearBccEmails` when calling `update_sequence`, not both."
     );
   }
+  if (args.clearPublicName === true && args.publicName !== undefined) {
+    throw new Error(
+      "Provide either `publicName` or `clearPublicName` when calling `update_sequence`, not both."
+    );
+  }
   if (args.clearKeyDates === true && args.keyDates !== undefined) {
     throw new Error(
       "Provide either `keyDates` or `clearKeyDates` when calling `update_sequence`, not both."
@@ -1087,6 +1092,7 @@ export function buildUpdateSequenceBody(
   delete body.clearEnrollmentFieldPath;
   delete body.clearSendingWindow;
   delete body.clearBccEmails;
+  delete body.clearPublicName;
   delete body.clearKeyDates;
   delete body.clearAudienceAutoEnroll;
 
@@ -1098,6 +1104,9 @@ export function buildUpdateSequenceBody(
   }
   if (args.clearBccEmails === true) {
     body.bccEmails = null;
+  }
+  if (args.clearPublicName === true) {
+    body.publicName = null;
   }
   if (args.clearKeyDates === true) {
     body.keyDates = null;

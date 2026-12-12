@@ -366,6 +366,15 @@ export async function handleSubscriberTools(
     case "update_subscriber": {
       const companyId = args.companyId as string | undefined;
       const identifier = requireSubscriberIdentifier("update_subscriber", args);
+      let newEmail: string | undefined;
+      if (args.newEmail !== undefined) {
+        if (typeof args.newEmail !== "string" || args.newEmail.trim() === "") {
+          throw new Error(
+            "`newEmail` must be a non-empty string when calling `update_subscriber`."
+          );
+        }
+        newEmail = args.newEmail.trim();
+      }
       const status = optionalAllowedString(
         "update_subscriber",
         args,
@@ -420,6 +429,9 @@ export async function handleSubscriberTools(
       }
 
       const body: Record<string, unknown> = {};
+      if (newEmail !== undefined) {
+        body.email = newEmail;
+      }
       if (identifier.email && identifier.externalId) {
         body.externalId = identifier.externalId;
       }

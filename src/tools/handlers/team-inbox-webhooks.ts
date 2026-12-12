@@ -586,6 +586,15 @@ export async function handleTeamInboxWebhookTools(
           "`isEnabled` must be a boolean when calling `create_inbound_webhook`."
         );
       }
+      if (
+        args.optInMode !== undefined &&
+        args.optInMode !== "default" &&
+        args.optInMode !== "confirmed"
+      ) {
+        throw new Error(
+          "`optInMode` must be 'default' or 'confirmed' when calling `create_inbound_webhook`."
+        );
+      }
       result = await apiRequest(
         "POST",
         "/api/v1/inbound-webhooks",
@@ -601,6 +610,7 @@ export async function handleTeamInboxWebhookTools(
             samplePayload: args.samplePayload,
           }),
           ...(args.isEnabled !== undefined && { isEnabled: args.isEnabled }),
+          ...(args.optInMode !== undefined && { optInMode: args.optInMode }),
         },
         companyId
       );
@@ -650,10 +660,20 @@ export async function handleTeamInboxWebhookTools(
           "`isEnabled` must be a boolean when calling `update_inbound_webhook`."
         );
       }
+      if (
+        args.optInMode !== undefined &&
+        args.optInMode !== "default" &&
+        args.optInMode !== "confirmed"
+      ) {
+        throw new Error(
+          "`optInMode` must be 'default' or 'confirmed' when calling `update_inbound_webhook`."
+        );
+      }
       const body: Record<string, unknown> = {
         ...(name !== undefined && { name }),
         ...(eventName !== undefined && { eventName }),
         ...(args.isEnabled !== undefined && { isEnabled: args.isEnabled }),
+        ...(args.optInMode !== undefined && { optInMode: args.optInMode }),
       };
       if (args.clearFieldMapping === true) {
         body.clearFieldMapping = true;

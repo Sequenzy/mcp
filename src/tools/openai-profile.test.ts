@@ -1573,6 +1573,23 @@ describe("OpenAI MCP profile", () => {
     });
   });
 
+  it("keeps only the webhook decision when a mapped sample could reveal restricted fields", () => {
+    expect(
+      projectOpenAiToolResult("get_sequence_inbound_webhook", {
+        conditionPreviews: [
+          {
+            nodeId: "branch",
+            outcome: "path_1",
+            results: [
+              { path: "diagnosis", value: "asthma", passed: true },
+              { path: "alias", value: "asthma", passed: false },
+            ],
+          },
+        ],
+      })
+    ).toEqual({ conditionPreviews: [{ nodeId: "branch", outcome: "path_1" }] });
+  });
+
   it("removes inbound webhook secrets and credential-bearing URLs", () => {
     expect(
       projectOpenAiToolResult("get_sequence_inbound_webhook", {

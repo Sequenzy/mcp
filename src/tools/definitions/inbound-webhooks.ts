@@ -96,6 +96,12 @@ export const inboundWebhookToolDefinitions: Tool[] = [
           description:
             "Whether incoming payloads are processed (defaults to true).",
         },
+        optInMode: {
+          type: "string",
+          enum: ["default", "confirmed"],
+          description:
+            "Double opt-in behavior for brand-new contacts created by this webhook. Use 'confirmed' to create brand-new contacts as active immediately even when workspace double opt-in is enabled (never reactivates existing unsubscribed/bounced contacts or suppressed addresses). Defaults to 'default'.",
+        },
       },
       required: ["name"],
       additionalProperties: false,
@@ -151,6 +157,12 @@ export const inboundWebhookToolDefinitions: Tool[] = [
           type: "boolean",
           description:
             "Set false to pause ingestion (returns 200 skipped) or true to resume.",
+        },
+        optInMode: {
+          type: "string",
+          enum: ["default", "confirmed"],
+          description:
+            "Double opt-in behavior for brand-new contacts created by this webhook. Use 'confirmed' to skip workspace double opt-in for trusted purchase/sync webhooks, or 'default' to follow workspace double opt-in.",
         },
         fieldMapping: fieldMappingSchema,
         samplePayload: {

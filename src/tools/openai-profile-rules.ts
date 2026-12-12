@@ -177,6 +177,7 @@ export const OPENAI_EXCLUDED_INPUT_PROPERTIES: Readonly<
   Record<string, ReadonlySet<string>>
 > = {
   create_sequence: new Set([
+    "publicName",
     "sendToNotSubscribed",
     "fieldName",
     "fieldOperator",
@@ -185,6 +186,8 @@ export const OPENAI_EXCLUDED_INPUT_PROPERTIES: Readonly<
     "fieldFromValue",
   ]),
   update_sequence: new Set([
+    "publicName",
+    "clearPublicName",
     "sendToNotSubscribed",
     "fieldName",
     "fieldOperator",
@@ -880,6 +883,7 @@ export const OPENAI_TEXT_REWRITES: ReadonlyArray<
 > = [
   ...OPENAI_CONNECTOR_TEXT_REWRITES,
   ...OPENAI_SIZE_TEXT_REWRITES,
+  [/name, publicName, description,/g, "name, description,"],
   [/needs an API key \(create_api_key\),/g, "needs a Sequenzy API key,"],
   // A ChatGPT connection is itself a personal key with OAuth permissions;
   // key prefixes, presets and key management do not apply to it.
