@@ -10,23 +10,18 @@ import {
 } from "./schema-compact.js";
 
 /**
- * Claude directory profile: the everyday Muse set plus workspace orientation,
+ * Claude directory profile: the everyday Muse set plus
  * design brief, template creation, suppressions, email/sequence preview,
  * pre-send link/image checks, segment creation, and sending-domain health.
  */
 export const CLAUDE_TOOL_NAMES = [
   ...MUSE_TOOL_NAMES,
-  "get_workspace_brief",
-  "get_design_md",
   "create_template",
   "list_recipient_suppressions",
   "create_segment",
   "render_email",
   "check_email",
   "preview_sequence",
-  "list_websites",
-  "check_website",
-  "verify_sending_domain",
   "get_account_health",
 ] as const;
 
@@ -61,6 +56,8 @@ const CLAUDE_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
     "Read company profile, brand colors, AI context, emailTheme, emailPreset, footer, and tracking.",
   list_websites:
     "List sending domains with DNS verification, readiness, and SPF/DKIM/MAIL FROM.",
+  add_sending_domain:
+    "Add a custom sending domain (confirm target company first; cannot move via MCP). Publish returned DNS records before verify_sending_domain.",
   check_website: "Read a sending domain's DNS verification and readiness.",
   verify_sending_domain:
     "Run a fresh DNS check for a sending domain; check readiness.reason if not ready.",

@@ -35,6 +35,16 @@ export const OPENAI_JUSTIFICATIONS_PART_1: Readonly<
     openWorld:
       "Not open-world: it reads the user's own Sequenzy account and company memberships only, with no outside service, recipient or public page involved.",
   },
+  send_verification_email: {
+    readOnly:
+      "Creates a single-use verification token and sends an email to the authenticated account owner's own address; it is not a read.",
+    destructive:
+      "Destructive because sending an email to the user's inbox cannot be undone once queued, though it only ever mails the authenticated account owner's own address and is rate-limited.",
+    openWorld:
+      "Open-world because it delivers a verification email to the account owner's external mailbox via the mail network.",
+    effects:
+      "Emails a 30-minute single-use verification link to the signed-in account's own signup address (no-op if already verified).",
+  },
   select_company: {
     readOnly:
       "Writes state: after confirming the company is in the user's account, it stores that companyId as the connection's selected company (Redis, keyed by the connection token) for later calls.",

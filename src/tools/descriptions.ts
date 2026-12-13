@@ -761,7 +761,7 @@ export const emailThemePatchProperties = {
   layout: {
     type: "object",
     description:
-      "Layout settings. Every field is a number except contentAlign and contentWidthMode.",
+      "Layout settings. Every field is a number except contentAlign, contentWidthMode and blockSpacingMode.",
     properties: {
       contentWidth: { type: "number" },
       contentAlign: {
@@ -779,6 +779,12 @@ export const emailThemePatchProperties = {
       containerPaddingX: { type: "number" },
       containerPaddingY: { type: "number" },
       blockSpacing: { type: "number" },
+      blockSpacingMode: {
+        type: "string",
+        enum: ["auto", "manual"],
+        description:
+          "Copy this value with the theme. Manual keeps the chosen blockSpacing in pixels. Auto spaces new body paragraphs one line apart.",
+      },
       baseRadius: { type: "number" },
       buttonRadius: { type: "number" },
       sectionPadding: { type: "number" },

@@ -21,8 +21,11 @@ import {
  */
 export const MUSE_TOOL_NAMES = [
   "get_account",
+  "send_verification_email",
+  "get_workspace_brief",
   "select_company",
   "create_company",
+  "get_design_md",
   "get_company",
   "get_app_urls",
   "add_subscriber",
@@ -86,6 +89,10 @@ export const MUSE_TOOL_NAMES = [
   "send_email",
   "list_sender_profiles",
   "update_sender_profile",
+  "list_websites",
+  "add_sending_domain",
+  "check_website",
+  "verify_sending_domain",
   "get_sending_status",
   "get_stats",
   "get_stats_breakdown",
@@ -204,14 +211,28 @@ const CURATED_NESTED_PARAM_DESC_MAX_CHARS = 85;
  * reference tools absent from the curated Muse surface.
  */
 const MUSE_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
+  get_workspace_brief:
+    "Start here. Check sending.status, sending.sender (ready, shared, reason), and permissions.canSendTest, canSendCampaigns and canSendTransactional before suggesting DNS changes.",
+  send_test_email:
+    "After approval, queue one campaign test to the confirmed address. Each call sends another copy. Check emailSendId with get_email_send before any retry. The campaign stays unscheduled.",
   create_company:
     "Create a company with a website domain (or noWebsite + name). Requires a personal account key; polls brand setup.",
+  get_design_md:
+    "Read the company's design.md brief (brand colors, fonts, layout tokens, voice, and design direction) before writing emails.",
   get_account:
     "Get your Sequenzy account information (not customer B2B accounts), available companies, API key permission scopes, and the API Keys management URL.",
   get_sequence:
     "Get sequence details, editable step content, and graph topology.",
   generate_sequence:
     "Create and save a disabled AI-generated email sequence draft from a goal. The saved draft appears in list_sequences.",
+  list_websites:
+    "List sending domains with DNS verification, sending readiness, and SPF/DKIM/MAIL FROM status.",
+  add_sending_domain:
+    "Add and configure a custom sending domain for the selected company. Confirm the target company first, then publish the returned DNS records before calling verify_sending_domain.",
+  check_website:
+    "Read a sending domain's DNS verification and sending readiness. Call verify_sending_domain to run a fresh check.",
+  verify_sending_domain:
+    "Run a fresh DNS check for a configured sending domain and return DNS verification and sending readiness (read readiness.reason when readyToSend is false).",
 };
 
 const MUSE_SCHEMA_TEXT_REWRITES: ReadonlyArray<readonly [RegExp, string]> = [

@@ -16,6 +16,16 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
     },
   },
   {
+    name: "send_verification_email",
+    description:
+      "Email a one-click verification link to the authenticated account owner's own signup address (takes no email argument). Call this when sending, publishing, or creating a second workspace returns EMAIL_VERIFICATION_REQUIRED; after the user clicks the link in their inbox, retry the blocked action. Rate-limited (60s cooldown, max 3/hour) and a no-op if already verified.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
     name: "get_account_usage",
     description:
       "Read the workspace owner's current plan tier, monthly email allowance, emails sent this cycle, remaining email credits, subscriber limit, SMS credit balance, and whether sending is paused for reaching the email limit. Read-only and returns no payment-card or billing-provider identifiers.",

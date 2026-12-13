@@ -1,3 +1,4 @@
+import { additionalTriggersSchema } from "./sequence-triggers.js";
 import type { Tool } from "../../mcp-types.js";
 import {
   inAppStepProperties,
@@ -77,7 +78,7 @@ export const sequenceEditingToolDefinitions: Tool[] = [
         sendToNotSubscribed: {
           type: ["boolean", "null"],
           description:
-            "Whether marketing emails in this sequence also go to contacts with status not_subscribed (known to you, never opted in to marketing, never unsubscribed; typically shoppers who started a checkout). Pass null to go back to the default for the trigger: true for sequences triggered by ecommerce.checkout_started, false for every other trigger. Unsubscribed and bounced contacts never get marketing emails either way.",
+            "Whether marketing emails in this sequence also go to contacts with status not_subscribed (known to you, never opted in to marketing, never unsubscribed; typically shoppers who started a checkout). Pass null to go back to the default. It is true only when ecommerce.checkout_started is the sole trigger. Unsubscribed and bounced contacts never get marketing emails either way.",
         },
         labels: {
           type: "array",
@@ -124,6 +125,7 @@ export const sequenceEditingToolDefinitions: Tool[] = [
           type: "string",
           description: "Tag name required for a tag_added trigger replacement.",
         },
+        additionalTriggers: additionalTriggersSchema,
         tagNames: {
           type: "array",
           minItems: 1,
@@ -336,7 +338,7 @@ export const sequenceEditingToolDefinitions: Tool[] = [
           type: "string",
           enum: ["unlimited", "one_time", "matching_field"],
           description:
-            "Updated sequence re-entry mode. Use this to move an existing sequence off the default 'unlimited', which re-enrolls a subscriber each time the trigger fires once their earlier run has ended (frequency triggers enroll each contact once). 'one_time' enters a subscriber once ever, even if that run ended early. 'matching_field' allows one run at a time per event field value and is only valid for event-based sequence triggers. Changes apply to future enrollments only.",
+            "Updated sequence re-entry mode. Use this to move an existing sequence off the default 'unlimited', which re-enrolls a subscriber each time the trigger fires once their earlier run has ended (frequency triggers enroll each contact once). 'one_time' enters a subscriber once ever, even if that run ended early. 'matching_field' allows one run at a time per event field value and requires every trigger to be event_received or inbound_webhook. Changes apply to future enrollments only.",
         },
         enrollmentFieldPath: {
           type: "string",
@@ -411,6 +413,7 @@ export const sequenceEditingToolDefinitions: Tool[] = [
                 "added_to_list",
                 "removed_from_list",
                 "entered_segment",
+                "goal_met",
                 "field_changed",
                 "event_received",
               ],
@@ -420,7 +423,7 @@ export const sequenceEditingToolDefinitions: Tool[] = [
             value: {
               type: ["string", "null"],
               description:
-                "Tag name, list ID, segment ID, field path, or event name for the stop condition. For entry_audience matching, omit this value because the enrolling tag or list is resolved per contact.",
+                "Tag name, list ID, segment ID, field path, or event name for the stop condition. For goal_met, use 'any' (default) for revenue or active sequence goals credited to this enrollment, or 'default-revenue' for revenue alone. For one active goal, use its ID from list_sequence_goals for this sequence. For entry_audience matching, omit this value because the enrolling tag or list is resolved per contact.",
             },
             matchConfig: {
               type: ["object", "null"],

@@ -7316,6 +7316,8 @@ describe("label list filters", () => {
           name: "Launch",
           status: "rejected",
           rejectionComment: "Remove the misleading urgency claim.",
+          rejectionCategory: "fixable_content",
+          rejectedAt: "2026-12-12T10:00:00.000Z",
         },
       ],
     });
@@ -7332,6 +7334,8 @@ describe("label list filters", () => {
         name: "Launch",
         status: "rejected",
         rejectionComment: "Remove the misleading urgency claim.",
+        rejectionCategory: "fixable_content",
+        rejectedAt: "2026-12-12T10:00:00.000Z",
       }),
     ]);
   });
@@ -9044,7 +9048,7 @@ describe("create_sequence tool", () => {
       | {
           properties?: {
             type?: { enum?: string[] };
-            value?: { type?: string | string[] };
+            value?: { type?: string | string[]; description?: string };
             matchConfig?: {
               properties?: {
                 mode?: { enum?: string[] };
@@ -9058,6 +9062,10 @@ describe("create_sequence tool", () => {
       "removed_from_list"
     );
     expect(stopCondition?.properties?.type?.enum).toContain("entered_segment");
+    expect(stopCondition?.properties?.type?.enum).toContain("goal_met");
+    expect(stopCondition?.properties?.value?.description).toContain(
+      "default-revenue"
+    );
     expect(stopCondition?.properties?.type?.enum).toContain("field_changed");
     expect(stopCondition?.properties?.value?.type).toEqual(["string", "null"]);
     expect(
@@ -9574,7 +9582,7 @@ describe("update_sequence tool", () => {
       | {
           properties?: {
             type?: { enum?: string[] };
-            value?: { type?: string | string[] };
+            value?: { type?: string | string[]; description?: string };
             matchConfig?: {
               properties?: {
                 mode?: { enum?: string[] };
@@ -9588,6 +9596,10 @@ describe("update_sequence tool", () => {
       "removed_from_list"
     );
     expect(stopCondition?.properties?.type?.enum).toContain("entered_segment");
+    expect(stopCondition?.properties?.type?.enum).toContain("goal_met");
+    expect(stopCondition?.properties?.value?.description).toContain(
+      "default-revenue"
+    );
     expect(stopCondition?.properties?.type?.enum).toContain("field_changed");
     expect(stopCondition?.properties?.value?.type).toEqual(["string", "null"]);
     expect(

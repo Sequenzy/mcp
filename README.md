@@ -198,15 +198,22 @@ large tool lists:
 https://api.sequenzy.com/v1/mcp/muse
 ```
 
-It serves about 70 everyday tools from the standard surface (account,
-subscribers, lists, tags, segments, campaigns, sequences, templates,
-transactional sends, stats and the inbox) with the same names, inputs and
-handlers, and keeps `tools/list` under 200 KB by leaving out output schemas.
+It serves about 80 everyday tools from the standard surface (account,
+sending domains, subscribers, lists, tags, segments, campaigns, sequences,
+templates, transactional sends, stats and the inbox) with the same names,
+inputs and handlers, and keeps `tools/list` under 135,000 bytes by outlining output
+schemas.
 Tool results still include `structuredContent`. The large sequence builders
 (`create_sequence`, `update_sequence`, `insert_sequence_step`) are left out;
 `generate_sequence`, `create_sequence_from_example` and `edit_sequence_emails`
 cover the same work. Calls to tools outside the list are rejected. The list is
 `MUSE_TOOL_NAMES` in `src/tools/muse-profile.ts`.
+
+Start with `get_workspace_brief`. Check `sending.status`, `sending.sender.ready`
+and `permissions.canSendTest`. A ready shared sender lets you test before DNS
+setup. Confirm the draft and recipient, call `send_test_email` once, then check
+the returned `emailSendId` with `get_email_send`. Each retry sends another copy.
+Check `canSendCampaigns` and `canSendTransactional` separately for live sends.
 
 The Claude Connectors Directory uses a curated hosted surface:
 
@@ -214,8 +221,7 @@ The Claude Connectors Directory uses a curated hosted surface:
 https://api.sequenzy.com/v1/mcp/claude
 ```
 
-It serves the Muse tools plus workspace orientation (`get_workspace_brief`),
-brand design brief (`get_design_md`), template creation (`create_template`),
+It serves the Muse tools plus the brand design brief (`get_design_md`), template creation (`create_template`),
 suppression lookup (`list_recipient_suppressions`), email and sequence previews,
 pre-send checks, segment creation and sending-domain health, with flat input
 schemas (JSON depth <= 4), compact descriptions, and `outputSchema` omitted
@@ -547,6 +553,12 @@ last-use timestamp, and `isCurrent` marker, then pass the exact ID to
 `revoke_api_key`. `delete_api_key` is a compatibility alias for the same
 permanent operation. List and revoke responses never contain the plain key or
 stored key hash.
+
+### Verify your account email
+
+On `EMAIL_VERIFICATION_REQUIRED`, call `send_verification_email` if available. If sent, ask the owner to check their inbox. If the tool is unavailable or lacks `account:read`, share the full account-specific verification link from the error and ask the owner to open it with the connected account. Never request the code in chat. Wait for verification before retrying.
+
+The account-specific URL expires in 30 minutes. If the browser is signed in to another account, Sequenzy asks you to switch before sending a code. Deployments need the same `BETTER_AUTH_SECRET` on the API and frontend to match accounts. If the API cannot sign a link, sign in with the connected account in a private browser window to verify it.
 
 ### Recover from missing API key permissions
 
@@ -1373,8 +1385,8 @@ Use `get_sequence.sequence.emails[].abTest.variants` to discover sequence varian
 
 | Tool                                          | Description                                                                                                                                                                                              |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_campaigns`                              | List paginated campaigns by status or label, including reviewer feedback and delivery-pacing fields for account-wide STO audits.                                                                         |
-| `get_campaign`                                | Get details, stats, reviewer feedback, and recorded delivery pacing for a campaign.                                                                                                                      |
+| `list_campaigns`                              | List paginated campaigns by status or label with reviewer feedback, rejection category and time, and delivery pacing.                                                                         |
+| `get_campaign`                                | Get campaign details, stats, rejectionComment, rejectionCategory, rejectedAt and recorded delivery pacing.                                                                                                                      |
 | `get_campaign_audience`                       | Resolve saved targeting, missing references, a plain-language summary, and live recipient count.                                                                                                         |
 | `save_campaign_audience_as_segment`           | Save a campaign's non-trivial audience rules (custom filters, multi-list/segment rules, or invertible exclusions) as a reusable dynamic segment.                                                        |
 | `list_campaign_goals`                         | List campaign-specific goals plus automatically applied company-wide Settings goals (SMS is unsupported).                                                                                                |
@@ -1575,7 +1587,10 @@ exact profile to make default and rename.
 `emailTheme` (`presetId`, `colors`, `typography`, `layout`). Theme updates are
 partial - omitted fields keep their current value (or the preset default) and
 numeric values are clamped to supported ranges. Pass `emailTheme: null` to
-reset the company to the platform default theme. Layout settings can control
+reset the company to the platform default theme. A partial update with
+`layout.blockSpacing` sets a manual gap of 0 to 32 pixels. Preserve
+`layout.blockSpacingMode` when copying a theme. Use `manual` for a fixed gap
+or `auto` for one line between new body paragraphs. Layout settings can control
 the shared `baseRadius` and a separate `buttonRadius`, and `contentAlign`
 (`center` by default, or `left`) moves the content column flush left in wide
 email clients, along with buttons, the logo and footers unless they are set
@@ -1811,6 +1826,8 @@ propagate.
 
 ### Sequences
 
+Use `stopCondition: { type: "goal_met", value: "any" }` with `create_sequence` or `update_sequence` to stop before the next step when an email in this enrollment earns credit for revenue or an active sequence goal. For revenue alone use `"default-revenue"`. For one custom goal, update the sequence with its active goal ID as `value`. Use `event_received` if the event alone should stop the sequence.
+
 | Tool                                     | Description                                                                                                                                                                                                                                             |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `list_sequences`                         | List sequences with dashboard status, search, label, limit, and offset filters, each with its `emailCount`.                                                                                                                                             |
@@ -1877,10 +1894,11 @@ Sequence creation supports:
 - Name-only creation for a blank, disabled trigger-to-completion draft matching the dashboard.
 - Dashboard metadata and delivery settings: `description`, `labels`, `userCancellable`, `publicName`, sequence BCC, and From/Reply-To identity.
 - `activeSubscribersOnly: true` keeps unsubscribed and bounced contacts out of the sequence. By default they still enter so non-marketing steps run, and only their marketing emails are skipped. `update_sequence` accepts the same field.
-- `sendToNotSubscribed` controls whether marketing emails also go to contacts with status `not_subscribed`: people you know about who never opted in to marketing and never unsubscribed, such as shoppers who started a checkout. Omit it to use the default for the trigger: `true` for sequences triggered by `ecommerce.checkout_started`, `false` for everything else. On `update_sequence`, `null` goes back to that default. Sequence results return the value in effect.
+- `sendToNotSubscribed` controls whether marketing emails also go to contacts with status `not_subscribed`: people you know about who never opted in to marketing and never unsubscribed, such as shoppers who started a checkout. Omit it to use the default for the trigger: `true` for sequences triggered only by `ecommerce.checkout_started`, `false` for everything else. On `update_sequence`, `null` goes back to that default. Sequence results return the value in effect.
 - `trigger: "contact_added"` with `listId`, several `listIds`, or `listScope`:
   `any_contact` (the default) enrolls every added contact, including contacts
   that join no list, while `any_list` waits for an actual list membership.
+- With `create_sequence` or `update_sequence`, use an explicit non-manual `trigger` plus up to nine `additionalTriggers` (`event_received`, `tag_added`, `contact_added`, `field_changed`, `segment_entered`, `segment_exited`, `inactivity`, or `frequency`). For example, `[{"triggerType":"event_received","eventName":"trial.started"},{"triggerType":"tag_added","tagName":"vip"}]` lets either rule start the same sequence. Each event has its own optional `propertyFilters`. Keep an attached webhook as the primary `inbound_webhook` trigger, and include at most one segment trigger and one time trigger per sequence. A replacement must include all the rules to retain. Use `[]` to clear the alternatives.
 - `trigger: "tag_added"` with `tagName` or several `tagNames`; any configured
   tag enrolls the contact.
 - `trigger: "segment_entered"` plus `segmentId` for saved-segment entry automations.

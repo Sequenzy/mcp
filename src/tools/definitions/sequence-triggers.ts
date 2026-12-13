@@ -1,0 +1,105 @@
+export const additionalTriggersSchema = {
+  type: "array",
+  maxItems: 9,
+  description:
+    "Alternative entry rules. Any one starts the same sequence. Use with any non-manual trigger. Put an attached webhook first as trigger. At most one segment trigger (segment_entered/segment_exited) and one time trigger (inactivity/frequency) per sequence. Trigger replacement replaces all rules. Use [] to clear extras.",
+  items: {
+    type: "object",
+    additionalProperties: false,
+    required: ["triggerType"],
+    properties: {
+      triggerType: {
+        type: "string",
+        enum: [
+          "event_received",
+          "tag_added",
+          "contact_added",
+          "field_changed",
+          "segment_entered",
+          "segment_exited",
+          "inactivity",
+          "frequency",
+        ],
+      },
+      eventName: { type: "string" },
+      tagName: { type: "string" },
+      tagNames: {
+        type: "array",
+        minItems: 1,
+        maxItems: 25,
+        items: { type: "string" },
+      },
+      listId: { type: "string" },
+      listIds: {
+        type: "array",
+        minItems: 1,
+        maxItems: 25,
+        items: { type: "string" },
+      },
+      listScope: { type: "string", enum: ["any_contact", "any_list"] },
+      fieldName: { type: "string" },
+      fieldOperator: {
+        type: "string",
+        enum: [
+          "any_change",
+          "equals",
+          "not_equals",
+          "one_of",
+          "contains",
+          "not_contains",
+          "greater_than",
+          "less_than",
+          "is_set",
+          "is_empty",
+        ],
+      },
+      fieldValue: { type: "string" },
+      fieldValues: {
+        type: "array",
+        minItems: 1,
+        maxItems: 20,
+        items: { type: "string" },
+      },
+      fieldFromValue: { type: "string" },
+      segmentId: { type: "string" },
+      stopOnSegmentExit: { type: "boolean" },
+      inactiveDays: { type: "number" },
+      inactivityBaseline: {
+        type: "string",
+        enum: ["sequence_created_at", "subscriber_created_at"],
+      },
+      minCount: { type: "number" },
+      timeWindowDays: { type: "number" },
+      propertyFilters: {
+        type: "array",
+        maxItems: 10,
+        description:
+          "Only for event_received. All filters must match this event.",
+        items: {
+          type: "object",
+          properties: {
+            path: { type: "string" },
+            operator: {
+              type: "string",
+              enum: [
+                "exists",
+                "not_exists",
+                "equals",
+                "not_equals",
+                "one_of",
+                "contains",
+                "greater_than",
+                "less_than",
+              ],
+            },
+            value: {
+              description: "Scalar comparison value, or an array for one_of.",
+            },
+          },
+          required: ["path", "operator"],
+          additionalProperties: false,
+        },
+      },
+    },
+  },
+};

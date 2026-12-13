@@ -119,11 +119,12 @@ export function createSequenzyMcpServer(
   const curatedEntryPoints =
     profile === "claude"
       ? "Key entry points: get_workspace_brief for workspace orientation (or create_company if the account has no companies yet), get_design_md before writing emails, get_email_block_schema for block specs, create_campaign.blocks for canonical block syntax, search_subscribers for contacts, and get_stats/get_campaign_stats/get_sequence_stats for metrics. Unannotated update_* fields inherit from their matching create_* tool."
-      : "Key entry points: get_account for companies (or create_company if the account has no companies yet), get_email_block_schema for block specs, create_campaign.blocks for canonical block syntax, search_subscribers for contacts, and get_stats/get_campaign_stats/get_sequence_stats for metrics. Unannotated update_* fields inherit from their matching create_* tool.";
+      : "Key entry points: get_workspace_brief for workspace readiness and permissions, get_account for company selection (or create_company if none yet), get_design_md before writing emails, get_email_block_schema for block specs, create_campaign.blocks for canonical block syntax, search_subscribers for contacts, and get_stats/get_campaign_stats/get_sequence_stats for metrics. Unannotated update_* fields inherit from their matching create_* tool.";
   const curatedScopeNote =
     "This connector carries the everyday email marketing tools. Omit companyId to use the selected company. For A/B tests, sequence graph editing, integrations, or landing pages, point the user to https://api.sequenzy.com/v1/mcp or the Sequenzy dashboard instead of guessing a tool.";
 
-  const promptsEnabled = profile === "standard" || profile === "claude";
+  const promptsEnabled =
+    profile === "standard" || profile === "claude" || profile === "muse";
 
   const server = new McpServer(
     { ...SERVER_INFO, version: packageJson.version },
@@ -152,6 +153,12 @@ export function createSequenzyMcpServer(
         ...(profile === "standard"
           ? [
               "Call get_workspace_brief for a single-call summary of company profile, sending readiness, plan usage, permissions, active/hidden toolsets, and recent campaigns/sequences. Cross-tool schema pointers (Same schema as <tool>.<field>) inherit from their canonical tool.",
+            ]
+          : []),
+        ...(profile === "muse"
+          ? [
+              "For a first campaign, check get_workspace_brief. If sending.status is active, sending.sender.ready and permissions.canSendTest are true, offer a test to the user's own address. Check campaigns:write before drafting, otherwise use an existing draft. A ready shared sender works without custom DNS. If blocked, explain the specific permission, sender reason or sending status. Respect custom_sending_domain_required.",
+              "Confirm the draft and recipient before send_test_email. Send once, never schedule a test. With analytics:read, use get_email_send with the returned emailSendId. Otherwise say delivery is unconfirmed. Report queued or sent as pending until delivery is confirmed. Explain failures, never resend without new approval. After a successful shared-domain test, offer optional branded domain setup.",
             ]
           : []),
         ...(hiddenToolsetsHint ? [hiddenToolsetsHint] : []),

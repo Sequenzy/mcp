@@ -96,6 +96,39 @@ function validateSequenceAudienceArgs(
 ): void {
   const trigger = args.trigger ?? options.defaultTrigger;
 
+  const validAdditionalTriggerTypes = new Set([
+    "event_received",
+    "tag_added",
+    "contact_added",
+    "field_changed",
+    "segment_entered",
+    "segment_exited",
+    "inactivity",
+    "frequency",
+  ]);
+  if (args.additionalTriggers !== undefined) {
+    if (
+      !args.trigger ||
+      !Array.isArray(args.additionalTriggers) ||
+      args.additionalTriggers.length > 9
+    ) {
+      throw new Error(
+        "Provide trigger and an additionalTriggers array of up to nine rules."
+      );
+    }
+    for (const rule of args.additionalTriggers) {
+      if (
+        !isRecord(rule) ||
+        typeof rule.triggerType !== "string" ||
+        !validAdditionalTriggerTypes.has(rule.triggerType)
+      ) {
+        throw new Error(
+          "Each additionalTriggers item needs a valid non-manual, non-webhook triggerType."
+        );
+      }
+    }
+  }
+
   for (const [field, expectedTrigger] of [
     ["listIds", "contact_added"],
     ["tagNames", "tag_added"],
@@ -1009,6 +1042,7 @@ export function buildUpdateSequenceBody(
 ): Record<string, unknown> {
   validateLabelsArg("update_sequence", args);
   const triggerFields = [
+    "additionalTriggers",
     "listId",
     "listIds",
     "listScope",

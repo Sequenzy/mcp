@@ -8,12 +8,12 @@
     "url": "https://github.com/Sequenzy/mcp",
     "source": "github"
   },
-  "version": "0.0.281",
+  "version": "0.0.282",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@sequenzy/mcp",
-      "version": "0.0.281",
+      "version": "0.0.282",
       "runtime": "node",
       "transport": {
         "type": "stdio"

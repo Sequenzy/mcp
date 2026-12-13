@@ -280,6 +280,20 @@ describe("sequence step emailTheme schema", () => {
     expect(layout.properties.contentWidth).toEqual({ type: "number" });
   });
 
+  it("accepts the spacing mode when copying company and sequence themes", () => {
+    for (const schema of [
+      companyEmailThemeSchema,
+      sequenceStepEmailThemeSchema,
+    ]) {
+      expect(
+        schema.properties.layout.properties.blockSpacingMode
+      ).toMatchObject({
+        type: "string",
+        enum: ["auto", "manual"],
+      });
+    }
+  });
+
   it("offers a fixed or fluid content width in the layout", () => {
     const layout = companyEmailThemeSchema.properties.layout;
     expect(layout.properties.contentWidthMode).toMatchObject({

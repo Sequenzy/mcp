@@ -241,6 +241,7 @@ export const MUTATING_TOOL_NAMES = new Set([
   "preview_template_from_example",
   "preview_sequence_from_example",
   "select_company",
+  "send_verification_email",
   "create_company",
   "update_company",
   "update_notification_preferences",
@@ -694,6 +695,7 @@ export const OPEN_WORLD_TOOL_NAMES = new Set([
   "enroll_sequence_audience",
   "set_sequence_recurring_enrollment",
   "send_test_email",
+  "send_verification_email",
   "send_test_sms",
   "send_test_push",
   "start_live_activity",
@@ -995,6 +997,7 @@ export const DESTRUCTIVE_TOOL_NAMES = new Set([
   // replacement of existing user data, rather than only the default mode.
   "send_email",
   "send_test_email",
+  "send_verification_email",
   "send_sequence_test_email",
   "send_test_sms",
   "reply_to_conversation",

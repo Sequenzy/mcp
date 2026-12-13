@@ -136,6 +136,16 @@ export async function handleAccountTools(
       break;
     }
 
+    case "send_verification_email": {
+      result = await apiRequest(
+        "POST",
+        "/api/v1/account/send-verification-email",
+        {},
+        null
+      );
+      break;
+    }
+
     case "select_company": {
       const companyId = args.companyId as string;
       // Verify the company exists by fetching account info first

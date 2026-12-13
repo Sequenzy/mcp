@@ -131,6 +131,24 @@ function describeMcpError(
     };
   }
 
+  if (normalized.code === "EMAIL_VERIFICATION_REQUIRED") {
+    // Only carry the account selector into filtered guidance. A bare URL
+    // could start verification for an unrelated browser session.
+    const verificationUrl = message.match(
+      /(?:^|\s)(https:\/\/www\.sequenzy\.com\/verify-email\?account=\d{13}_[A-Za-z0-9_-]{43})(?=\s|$)/
+    )?.[1];
+    const fallback = verificationUrl
+      ? `share the full link and ask the owner to open ${verificationUrl} with the connected account and enter the code there.`
+      : "ask the owner to sign in with the connected account at https://www.sequenzy.com/sign-in in a private browser window to verify their email.";
+    return {
+      title: "Email verification required",
+      description:
+        "The Sequenzy account owner must verify their email before this action can proceed.",
+      howToFix: `Call \`send_verification_email\` if available. If sent, ask the owner to confirm the link in their inbox. If the tool is unavailable or lacks \`account:read\`, ${fallback} Never ask for the code in chat. Wait for verification before retrying.`,
+      docsUrl: `${DOCS_ROOT}/api-reference/account/send-verification-email`,
+    };
+  }
+
   if (
     includeApiContext &&
     (normalized.context?.title ||
@@ -422,9 +440,11 @@ export function formatMcpError(
     options.reviewedSurface
   );
   const normalized = normalizeMcpError(error);
-  const details = includeDetails
-    ? normalized.rawDetails?.trim() || normalized.message.trim()
-    : getSafeLocalErrorDetails(error);
+  // Older verification errors can contain a second, unbound fallback URL.
+  const details =
+    includeDetails && normalized.code !== "EMAIL_VERIFICATION_REQUIRED"
+      ? normalized.rawDetails?.trim() || normalized.message.trim()
+      : getSafeLocalErrorDetails(error);
 
   return [
     `Sequenzy MCP error: ${descriptor.title}`,
@@ -448,6 +468,7 @@ const SAFE_PROFILE_ERROR_CODES = new Set([
   "SERVER_ERROR",
   "HTTP_ERROR",
   "COMPANY_CREATE_REQUIRES_PERSONAL_KEY",
+  "EMAIL_VERIFICATION_REQUIRED",
   "AB_TEST_VARIANT_CONTENT_EDIT",
   "SEGMENT_REFERENCE_DEPTH_EXCEEDED",
   "SEGMENT_REFERENCE_COUNT_EXCEEDED",

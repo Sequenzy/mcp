@@ -1,3 +1,4 @@
+import { additionalTriggersSchema } from "./sequence-triggers.js";
 import type { Tool } from "../../mcp-types.js";
 import {
   campaignStoNotCompanyOrSequenceHint,
@@ -394,7 +395,7 @@ export const sequenceBasicToolDefinitions: Tool[] = [
         sendToNotSubscribed: {
           type: "boolean",
           description:
-            "Whether marketing emails in this sequence also go to contacts with status not_subscribed (known to you, never opted in to marketing, never unsubscribed; typically shoppers who started a checkout). Omit to use the default for the trigger: true for sequences triggered by ecommerce.checkout_started, false for every other trigger. Unsubscribed and bounced contacts never get marketing emails either way.",
+            "Whether marketing emails in this sequence also go to contacts with status not_subscribed (known to you, never opted in to marketing, never unsubscribed; typically shoppers who started a checkout). Omit to use the default. It is true only when ecommerce.checkout_started is the sole trigger. Unsubscribed and bounced contacts never get marketing emails either way.",
         },
         bccEmails: {
           type: "array",
@@ -451,6 +452,7 @@ export const sequenceBasicToolDefinitions: Tool[] = [
           description:
             "Tag name to trigger on (required for tag_added trigger). Use tagNames to trigger on several tags.",
         },
+        additionalTriggers: additionalTriggersSchema,
         tagNames: {
           type: "array",
           minItems: 1,
@@ -639,7 +641,7 @@ export const sequenceBasicToolDefinitions: Tool[] = [
           type: "string",
           enum: ["unlimited", "one_time", "matching_field"],
           description:
-            "Sequence re-entry mode. Defaults to 'unlimited', which re-enrolls a subscriber each time the trigger fires once their earlier run has ended (triggers while they are still in it are ignored; frequency triggers enroll each contact once) - for a tag_added drip that means re-applying the tag sends the whole series a second time, so set 'one_time' (enters once ever, even if that run ended early) unless repeat runs are wanted. Exception: ecommerce.back_in_stock and ecommerce.replenishment_due triggers default to 'matching_field' so each product is notified separately; leave those alone unless the user asks otherwise. Use 'matching_field' only for event_received triggers when duplicate active runs should be blocked per event field value. Changeable later with update_sequence.",
+            "Sequence re-entry mode. The default 'unlimited' allows another run after the previous run ends. Triggers during a run are ignored, and frequency triggers enroll each contact once. For a tag_added drip, choose 'one_time' to prevent a repeated tag from restarting the series, even if the earlier run ended early. Use 'matching_field' to limit active runs to one per event field value. It requires every trigger to be event_received or inbound_webhook. A single ecommerce.back_in_stock or ecommerce.replenishment_due event defaults to 'matching_field' so each product is notified separately. Multiple triggers default to 'unlimited'. Change this later with update_sequence.",
         },
         enrollmentFieldPath: {
           type: "string",
@@ -667,6 +669,7 @@ export const sequenceBasicToolDefinitions: Tool[] = [
                 "added_to_list",
                 "removed_from_list",
                 "entered_segment",
+                "goal_met",
                 "field_changed",
                 "event_received",
               ],
@@ -676,7 +679,7 @@ export const sequenceBasicToolDefinitions: Tool[] = [
             value: {
               type: ["string", "null"],
               description:
-                "Tag name, list ID, segment ID, field path, or event name for the stop condition. For entry_audience matching, omit this value because the enrolling tag or list is resolved per contact. Use null or omit for type 'none'.",
+                "Tag name, list ID, segment ID, field path, or event name for the stop condition. For goal_met, use 'any' (default) for revenue or active sequence goals credited to this enrollment, or 'default-revenue' for revenue alone. After creation, use update_sequence to select a custom goal. For entry_audience matching, omit this value because the enrolling tag or list is resolved per contact. Use null or omit for type 'none'.",
             },
             matchConfig: {
               type: ["object", "null"],

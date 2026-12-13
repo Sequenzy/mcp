@@ -370,6 +370,18 @@ export const outputPropertiesByToolName: Record<
       "Company ID selected locally for subsequent MCP calls, when available."
     ),
   },
+  send_verification_email: {
+    alreadyVerified: {
+      type: "boolean",
+      description:
+        "True when the account's email address was already verified and no email was sent.",
+    },
+    email: stringOutputProperty("Account email address the link was sent to."),
+    expiresAt: stringOutputProperty(
+      "ISO timestamp when the verification link expires, when a new email was sent."
+    ),
+    message: stringOutputProperty("Human-readable status message."),
+  },
   select_company: {
     companyId: stringOutputProperty("Selected company ID."),
     companyName: stringOutputProperty("Selected company name."),

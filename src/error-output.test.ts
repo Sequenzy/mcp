@@ -8,6 +8,64 @@ import {
 } from "./error-output.js";
 
 describe("formatMcpError", () => {
+  it("preserves email verification recovery even when the profile hides API details", () => {
+    const url = `https://www.sequenzy.com/verify-email?account=1800000000000_${"a".repeat(43)}`;
+    const error = new McpApiError(
+      `private message open ${url} with the connected account`,
+      403,
+      undefined,
+      "EMAIL_VERIFICATION_REQUIRED"
+    );
+    for (const reviewedSurface of [true, false]) {
+      const options = { reviewedSurface, includeDetails: !reviewedSurface };
+      const text = formatMcpError(error, options);
+      const result = buildMcpErrorResult(error, options);
+      expect(result.error.code).toBe("EMAIL_VERIFICATION_REQUIRED");
+      for (const guidance of [text, result.error.howToFix]) {
+        expect(guidance).toContain("send_verification_email");
+        expect(guidance).toContain(
+          "If the tool is unavailable or lacks `account:read`"
+        );
+        expect(guidance).toContain(url);
+        expect(guidance).not.toContain("Access denied");
+        if (reviewedSurface) expect(guidance).not.toContain("private message");
+      }
+    }
+  });
+
+  it("keeps stale unbound URLs out of standard MCP text", () => {
+    const message = "Use https://www.sequenzy.com/verify-email to verify";
+    const text = formatMcpError(
+      new McpApiError(
+        message,
+        403,
+        JSON.stringify({ error: message }),
+        "EMAIL_VERIFICATION_REQUIRED"
+      )
+    );
+    expect(text).toContain("send_verification_email");
+    expect(text).not.toContain("/verify-email");
+  });
+
+  it("only forwards Sequenzy account links into filtered guidance", () => {
+    for (const message of [
+      "legacy error",
+      "https://other.example/verify-email?account=bogus",
+      "https://www.sequenzy.com/verify-email?token=private",
+      `https://www.sequenzy.com/verify-email?account=1800000000000_${"a".repeat(43)}&redirect=other`,
+    ]) {
+      const result = buildMcpErrorResult(
+        new McpApiError(message, 403, undefined, "EMAIL_VERIFICATION_REQUIRED"),
+        { includeDetails: false, reviewedSurface: true }
+      );
+      expect(result.error.howToFix).not.toContain("/verify-email");
+      expect(result.error.howToFix).toContain(
+        "https://www.sequenzy.com/sign-in"
+      );
+      expect(result.error.howToFix).not.toContain(message);
+    }
+  });
+
   it("formats missing MCP API key errors with setup guidance", () => {
     const message = formatMcpError(
       new McpApiError(

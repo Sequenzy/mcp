@@ -20,7 +20,7 @@ function jsonDepth(value: unknown): number {
 }
 
 // Muse rejected the ~1.6 MB standard listing; keep its compacted surface lean.
-const CURATED_LIST_BYTE_BUDGET = 130_000;
+const CURATED_LIST_BYTE_BUDGET = 135_000;
 
 describe("Muse MCP profile", () => {
   const museTools = getToolsForProfile(tools, "muse");
@@ -64,6 +64,42 @@ describe("Muse MCP profile", () => {
     expect(Object.keys(museCampaign?.outputSchema?.properties ?? {})).toEqual(
       Object.keys(standardCampaign?.outputSchema?.properties ?? {})
     );
+  });
+
+  it("guides a first test through approval, permissions and delivery checks", async () => {
+    const server = createSequenzyMcpServer({ profile: "muse" });
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "muse-test", version: "1" });
+    try {
+      await Promise.all([
+        server.connect(serverTransport),
+        client.connect(clientTransport),
+      ]);
+      const instructions = client.getInstructions();
+      for (const required of [
+        "Confirm the draft and recipient",
+        "analytics:read",
+        "campaigns:write",
+        "never resend",
+        "get_email_send",
+      ])
+        expect(instructions).toContain(required);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("retains readiness and delivery guidance after compaction", () => {
+    const brief = museTools.find((tool) => tool.name === "get_workspace_brief");
+    expect(brief?.annotations?.readOnlyHint).toBe(true);
+    expect(brief?.description).toContain("canSendTransactional");
+    const test = museTools.find((tool) => tool.name === "send_test_email");
+    expect(test?.description).toContain("approval");
+    expect(test?.description).toContain("another copy");
+    expect(test?.description).toContain("get_email_send");
+    expect(test?.description).toContain("emailSendId");
   });
 
   it("only loosens output schemas, so standard results still validate", () => {
@@ -124,10 +160,20 @@ describe("Muse MCP profile", () => {
     );
   });
 
-  it("includes create_company and contains no dangling tool references", () => {
+  it("includes create_company, get_workspace_brief, get_design_md, and sending-domain tools with no dangling tool references", () => {
     const standardNames = new Set(tools.map((tool) => tool.name));
     const museNames = new Set(museTools.map((tool) => tool.name));
-    expect(museNames.has("create_company")).toBe(true);
+    for (const requiredTool of [
+      "create_company",
+      "get_workspace_brief",
+      "get_design_md",
+      "list_websites",
+      "add_sending_domain",
+      "check_website",
+      "verify_sending_domain",
+    ]) {
+      expect(museNames.has(requiredTool)).toBe(true);
+    }
 
     const dangling: Array<{ tool: string; missing: string[] }> = [];
     for (const tool of museTools) {
@@ -149,9 +195,51 @@ describe("Muse MCP profile", () => {
     }
     expect(dangling).toEqual([]);
   });
+
+  it("exposes curated prompts on the Muse server referencing only Muse tools", async () => {
+    const server = createSequenzyMcpServer({ profile: "muse" });
+    const client = new Client({ name: "muse-test", version: "1.0.0" });
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    await Promise.all([
+      server.connect(serverTransport),
+      client.connect(clientTransport),
+    ]);
+
+    try {
+      const listed = await client.listPrompts();
+      expect(listed.prompts.length).toBeGreaterThanOrEqual(6);
+
+      const standardNames = new Set(tools.map((tool) => tool.name));
+      const museNames = new Set(museTools.map((tool) => tool.name));
+      for (const prompt of listed.prompts) {
+        const requiredArgs = Object.fromEntries(
+          (prompt.arguments ?? [])
+            .filter((arg) => arg.required)
+            .map((arg) => [arg.name, "test value"])
+        );
+        const rendered = await client.getPrompt({
+          name: prompt.name,
+          arguments: requiredArgs,
+        });
+        const text = rendered.messages
+          .map((m) => (m.content.type === "text" ? m.content.text : ""))
+          .join("\n");
+        const refs = [...text.matchAll(/\b([a-z]+_[a-z0-9_]+)\b/g)]
+          .map((m) => m[1])
+          .filter((name): name is string => Boolean(name));
+        const missing = refs.filter(
+          (name) => standardNames.has(name) && !museNames.has(name)
+        );
+        expect(missing).toEqual([]);
+      }
+    } finally {
+      await Promise.allSettled([client.close(), server.close()]);
+    }
+  });
 });
 
-const CLAUDE_LIST_BYTE_BUDGET = 62_000;
+const CLAUDE_LIST_BYTE_BUDGET = 65_000;
 const CLAUDE_MAX_TOOL_BYTES = 3_000;
 const CLAUDE_MAX_SCHEMA_JSON_DEPTH = 4;
 
