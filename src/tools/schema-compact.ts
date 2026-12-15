@@ -60,7 +60,7 @@ export function splitSentences(text: string): string[] {
  * warnings, or hard API preconditions and must never be dropped by compaction.
  */
 const MUST_KEEP_TOOL_SENTENCE =
-  /does not sell products|back-in-stock emails|Stripe, Shopify or Clerk|inferred email design direction|Each successful|reissues it with a new link|cannot send the campaign twice|update_ab_test_variant|needs a Sequenzy API key|public mailing list|private mailbox|omits the endpoint secret|credential-bearing|stored subscriber ID is unavailable|Anyone with the hosted URL|not your customers' B2B|not the members of your Sequenzy|unschedule|pause_campaign|Mutually exclusive|Cannot be undone|idempotencyKey|before retrying|retry with the same|waiting_approval|instead of scheduling again|Relay any response/i;
+  /does not sell products|back-in-stock emails|Stripe, Shopify or Clerk|inferred email design direction|Each successful|reissues it with a new link|cannot send the campaign twice|update_ab_test_variant|needs a Sequenzy API key|public mailing list|private mailbox|omits the endpoint secret|credential-bearing|stored subscriber ID is unavailable|Anyone with the hosted URL|not your customers' B2B|not the members of your Sequenzy|unschedule|pause_campaign|Mutually exclusive|Cannot be undone|idempotencyKey|before retrying|retry with the same|waiting_approval|instead of scheduling again|Relay any response|push (?:ios|android) set/i;
 
 const BOILERPLATE_TOOL_SENTENCE =
   /^(?:Returns |Each item |Response |The response |Requires [a-z_:, /]+\.?$|Read-only\.?$)/;

@@ -149,7 +149,11 @@ action are removed, and `get_app_urls` rejects the `billing` and
 `subscription` settings tab aliases. The surface also omits the push credential
 tools `set_apns_credentials` and `set_fcm_credentials`, which take customer
 private keys as input, and `register_push_device`, an app-backend call whose
-required device token the surface's credential policy rejects.
+required device token the surface's credential policy rejects. `get_push_settings`
+still works on both surfaces and returns browserless CLI setup commands
+(`npx -y @sequenzy/cli@latest push ios set --key-file <path|->` and
+`push android set --service-account-file <path|->`, requiring `integrations:manage`
+and workspace owner or admin access) so private keys stay off chat.
 
 Four tools use clearer names on this surface; standard MCP and the stdio
 package keep the original names:

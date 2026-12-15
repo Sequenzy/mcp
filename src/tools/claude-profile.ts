@@ -2,6 +2,7 @@ import type { JsonSchemaObject, Tool } from "../mcp-types.js";
 
 import { MUSE_TOOL_NAMES } from "./muse-profile.js";
 import { OPENAI_SIZE_TEXT_REWRITES } from "./openai-size-rewrites.js";
+import { stripLocalFileUploadParams } from "./remote-file-uploads.js";
 import { collapseRepeatedSchemasAcrossTools } from "./schema-collapse.js";
 import {
   compactToolDescription,
@@ -143,7 +144,7 @@ const CLAUDE_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
   check_email:
     "Pre-send check on a campaign, sequence step, or template (rules + live link/image check).",
   upload_image_asset:
-    "Upload image (Base64 or filePath) to media library; returns URL and imageBlock.",
+    "Upload image via imageBase64 and filename to media library; returns hosted URL and imageBlock.",
   crop_image_asset:
     "Crop a media library or Pexels/Unsplash image into a new hosted asset and imageBlock.",
   list_sequences:
@@ -565,7 +566,6 @@ const SELF_EVIDENT_PARAM_NAMES: ReadonlySet<string> = new Set([
   "contentType",
   "fileName",
   "filename",
-  "filePath",
   "imageBase64",
   "sourceWidth",
   "sourceHeight",
@@ -781,6 +781,7 @@ function flattenClaudeInputSchema(
 export function getClaudeTools(tools: readonly Tool[]): Tool[] {
   const compacted = tools
     .filter((tool) => CLAUDE_TOOL_NAME_SET.has(tool.name))
+    .map(stripLocalFileUploadParams)
     .map(({ outputSchema: _outputSchema, ...tool }) => {
       const overrideDesc = CLAUDE_TOOL_DESCRIPTION_OVERRIDES[tool.name];
       const description =

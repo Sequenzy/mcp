@@ -40,6 +40,21 @@ const ARGUMENT_HINTS: Record<string, Record<string, string>> = {
     cursor:
       "Omit limit to fetch every page automatically, or set limit to cap the result size.",
   },
+  upload_image_asset: {
+    filePath:
+      'This remote MCP connection cannot read local filesystem paths. Read the file bytes and pass `imageBase64` (raw base64 or a data URL) together with `filename` (including extension, e.g. "hero.png").',
+    url: 'Pass the image bytes as `imageBase64` together with `filename` (including extension, e.g. "hero.png"). If the image is already hosted in your media library or on Pexels/Unsplash, use its URL directly or crop it with `crop_image_asset`.',
+    imageUrl:
+      'Pass the image bytes as `imageBase64` together with `filename` (including extension, e.g. "hero.png"). If the image is already hosted in your media library or on Pexels/Unsplash, use its URL directly or crop it with `crop_image_asset`.',
+  },
+  update_company: {
+    founderPhotoFilePath:
+      "This remote MCP connection cannot read local filesystem paths. Pass `founderPhotoBase64` (raw base64 or a data URL) or a public `founderPhotoUrl` instead.",
+  },
+  attach_product_file: {
+    filePath:
+      "This remote MCP connection cannot read local filesystem paths. Pass a public https `url` instead.",
+  },
 };
 
 let knownArgumentsByTool: Map<string, Set<string>> | null = null;

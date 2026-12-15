@@ -132,13 +132,13 @@ export const pushToolDefinitions: Tool[] = [
   {
     name: "get_push_settings",
     description:
-      "Get push notification readiness: whether web push is enabled (with its VAPID public key), whether APNs (iOS) and Firebase (Android) credentials are connected, the last credential error for each, and active device counts per platform. Check this before creating push campaigns or push sequence steps.",
+      "Get push notification readiness: whether web push is enabled (with its VAPID public key), whether APNs (iOS) and Firebase (Android) credentials are connected, the last credential error for each, and active device counts per platform. Also returns browserless CLI setup commands (npx -y @sequenzy/cli@latest push ios set / push android set) and required permissions (integrations:manage, workspace owner or admin) so private keys stay off chat. Check this before creating push campaigns or push sequence steps.",
     inputSchema: { type: "object", properties: { companyId } },
   },
   {
     name: "update_web_push_settings",
     description:
-      "Enable or disable web push, or set the default notification icon. The first enable generates the workspace's VAPID keys; disabling keeps them so existing browser subscriptions stay valid. The site must serve /sequenzy-sw.js (importScripts of the hosted worker) and call sequenzy.subscribeToPush() from a click.",
+      "Enable or disable web push, or set the default notification icon. The first enable generates the workspace's VAPID keys; disabling keeps them so existing browser subscriptions stay valid. The site must serve /sequenzy-sw.js (importScripts of the hosted worker) and call sequenzy.subscribeToPush() from a click. Requires the integrations:manage scope and workspace owner or admin access (marketer and viewer keys cannot).",
     inputSchema: {
       type: "object",
       properties: {
@@ -154,7 +154,7 @@ export const pushToolDefinitions: Tool[] = [
   {
     name: "set_apns_credentials",
     description:
-      "Connect iOS push by saving an APNs auth key (.p8). The key is encrypted at rest and never returned. Requires the integrations:manage scope and a role that can edit workspace settings (marketer keys cannot).",
+      "Connect iOS push by saving an APNs auth key (.p8). The key is encrypted at rest and never returned. Requires the integrations:manage scope and a role that can edit workspace settings (marketer and viewer keys cannot). To keep the .p8 private key out of chat, run `npx -y @sequenzy/cli@latest push ios set --key-file <path|->` locally instead.",
     inputSchema: {
       type: "object",
       properties: {
@@ -182,13 +182,13 @@ export const pushToolDefinitions: Tool[] = [
   {
     name: "remove_apns_credentials",
     description:
-      "Remove APNs credentials. iOS devices stop receiving push until a key is saved again; registered devices are kept.",
+      "Remove APNs credentials. iOS devices stop receiving push until a key is saved again; registered devices are kept. Requires the integrations:manage scope and workspace owner or admin access.",
     inputSchema: { type: "object", properties: { companyId } },
   },
   {
     name: "set_fcm_credentials",
     description:
-      "Connect Android push by saving a Firebase service account key (the JSON file from Firebase project settings > Service accounts). Encrypted at rest and never returned.",
+      "Connect Android push by saving a Firebase service account key (the JSON file from Firebase project settings > Service accounts). Encrypted at rest and never returned. Requires the integrations:manage scope and a role that can edit workspace settings (marketer and viewer keys cannot). To keep the JSON key out of chat, run `npx -y @sequenzy/cli@latest push android set --service-account-file <path|->` locally instead.",
     inputSchema: {
       type: "object",
       properties: {
@@ -204,7 +204,7 @@ export const pushToolDefinitions: Tool[] = [
   {
     name: "remove_fcm_credentials",
     description:
-      "Remove Firebase credentials. Android devices stop receiving push until a key is uploaded again; registered devices are kept.",
+      "Remove Firebase credentials. Android devices stop receiving push until a key is uploaded again; registered devices are kept. Requires the integrations:manage scope and workspace owner or admin access.",
     inputSchema: { type: "object", properties: { companyId } },
   },
   {

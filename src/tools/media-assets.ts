@@ -27,6 +27,54 @@ const ALLOWED_IMAGE_CONTENT_TYPES = new Set(
   Object.values(IMAGE_CONTENT_TYPE_BY_EXTENSION)
 );
 
+const EXTENSION_BY_IMAGE_CONTENT_TYPE: Record<string, string> = {
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/gif": ".gif",
+  "image/webp": ".webp",
+};
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
+
+function hasBytesAt(
+  bytes: Buffer,
+  offset: number,
+  expected: readonly number[]
+): boolean {
+  if (bytes.length < offset + expected.length) return false;
+  return expected.every((byte, idx) => bytes[offset + idx] === byte);
+}
+
+function detectImageContentTypeFromBytes(bytes: Buffer): string | undefined {
+  if (hasBytesAt(bytes, 0, PNG_SIGNATURE)) return "image/png";
+  if (hasBytesAt(bytes, 0, [0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (bytes.length >= 6) {
+    const gifHeader = bytes.subarray(0, 6).toString("ascii");
+    if (gifHeader === "GIF87a" || gifHeader === "GIF89a") return "image/gif";
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+    bytes.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  return undefined;
+}
+
+function synthesizeImageFilename(
+  contentType: string,
+  altText?: string
+): string {
+  const extension = EXTENSION_BY_IMAGE_CONTENT_TYPE[contentType] ?? ".png";
+  const slug = (altText ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  return `${slug || "image"}${extension}`;
+}
+
 export interface UploadedImageAsset {
   id: string;
   filename: string;
@@ -112,18 +160,29 @@ function decodeBase64Image(value: string): {
 } {
   assertBase64ImageInputLength(value);
   const trimmed = value.trim();
-  const dataUrlMatch = /^data:([^;,]+);base64,([\s\S]+)$/i.exec(trimmed);
+  const dataUrlMatch = /^data:([^;,]*)(?:;[^;,]+)*;base64,([\s\S]+)$/i.exec(
+    trimmed
+  );
   const encodedSource = dataUrlMatch?.[2] ?? trimmed;
   assertBase64ImageSize(encodedSource);
-  const encoded = encodedSource.replace(/\s+/g, "");
-
+  // Normalize URL-safe base64 and missing trailing padding that remote agents
+  // sometimes emit while still rejecting corrupt characters or invalid lengths.
+  const compacted = encodedSource
+    .replace(/\s+/g, "")
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  const remainder = compacted.length % 4;
+  const hasPadding = compacted.includes("=");
   if (
-    encoded.length === 0 ||
-    encoded.length % 4 === 1 ||
-    !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)
+    compacted.length === 0 ||
+    remainder === 1 ||
+    (hasPadding && remainder !== 0) ||
+    !/^[A-Za-z0-9+/]*={0,2}$/.test(compacted)
   ) {
     throw new Error("`imageBase64` must contain valid base64 image bytes.");
   }
+  const encoded =
+    remainder === 0 ? compacted : compacted + "=".repeat(4 - remainder);
 
   return {
     bytes: Buffer.from(encoded, "base64"),
@@ -143,16 +202,21 @@ function assertUploadSize(fileSizeBytes: number): void {
 }
 
 function resolveSupportedContentType(input: {
-  filename: string;
+  filename?: string | undefined;
   explicitContentType?: string | undefined;
   dataUrlContentType?: string | undefined;
+  bytes?: Buffer | undefined;
 }): string {
-  const contentType =
-    contentTypeFromFilename(input.filename) ??
-    normalizeContentType(input.explicitContentType) ??
-    normalizeContentType(input.dataUrlContentType);
+  // Skip generic or unsupported declared types (e.g. a data URL tagged
+  // application/octet-stream) so magic-byte detection can still identify it.
+  const contentType = [
+    input.filename ? contentTypeFromFilename(input.filename) : undefined,
+    normalizeContentType(input.explicitContentType),
+    normalizeContentType(input.dataUrlContentType),
+    input.bytes ? detectImageContentTypeFromBytes(input.bytes) : undefined,
+  ].find((type) => type !== undefined && ALLOWED_IMAGE_CONTENT_TYPES.has(type));
 
-  if (!contentType || !ALLOWED_IMAGE_CONTENT_TYPES.has(contentType)) {
+  if (!contentType) {
     throw new Error("Unsupported image type. Use PNG, JPEG, GIF, or WebP.");
   }
 
@@ -161,7 +225,7 @@ function resolveSupportedContentType(input: {
 
 function prepareImageUpload(input: UploadImageAssetInput): PreparedImageUpload {
   let bytes: Buffer;
-  let filename: string;
+  let filename: string | undefined;
   let dataUrlContentType: string | undefined;
 
   if (input.filePath !== undefined) {
@@ -181,11 +245,6 @@ function prepareImageUpload(input: UploadImageAssetInput): PreparedImageUpload {
         "Provide either `filePath` or `imageBase64` when uploading an image asset."
       );
     }
-    if (!input.filename) {
-      throw new Error(
-        "`filename` is required with `imageBase64` when uploading an image asset."
-      );
-    }
 
     const decoded = decodeBase64Image(input.imageBase64);
     bytes = decoded.bytes;
@@ -198,13 +257,16 @@ function prepareImageUpload(input: UploadImageAssetInput): PreparedImageUpload {
     filename,
     explicitContentType: input.contentType,
     dataUrlContentType,
+    bytes,
   });
+  const resolvedFilename =
+    filename ?? synthesizeImageFilename(contentType, input.altText);
 
   return {
     bytes,
-    filename,
+    filename: resolvedFilename,
     contentType,
-    altText: input.altText ?? defaultAltText(filename),
+    altText: input.altText ?? defaultAltText(resolvedFilename),
   };
 }
 

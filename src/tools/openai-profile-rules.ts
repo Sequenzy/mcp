@@ -909,11 +909,11 @@ export const OPENAI_TEXT_REWRITES: ReadonlyArray<
   ],
   [
     /until a key is saved again/g,
-    "until a key is saved again in the dashboard",
+    "until a key is saved again via the CLI (`npx -y @sequenzy/cli@latest push ios set`) or the dashboard",
   ],
   [
     /until a key is uploaded again/g,
-    "until a key is uploaded again in the dashboard",
+    "until a key is uploaded again via the CLI (`npx -y @sequenzy/cli@latest push android set`) or the dashboard",
   ],
   [/; run `preview_warehouse_query` first\./g, "."],
   [

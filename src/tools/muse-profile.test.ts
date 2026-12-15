@@ -7,6 +7,7 @@ import { createSequenzyMcpServer } from "../server.js";
 import { CLAUDE_TOOL_NAMES } from "./claude-profile.js";
 import { MUSE_TOOL_NAMES, outlineOutputSchema } from "./muse-profile.js";
 import { getToolsForProfile } from "./profiles.js";
+import { REMOTE_OMITTED_LOCAL_FILE_PARAMS } from "./remote-file-uploads.js";
 
 import { handleToolCall, tools } from "./index.js";
 
@@ -196,6 +197,64 @@ describe("Muse MCP profile", () => {
     expect(dangling).toEqual([]);
   });
 
+  it("strips local-only filePath from upload_image_asset and requires imageBase64 + filename on Muse", async () => {
+    const upload = museTools.find((tool) => tool.name === "upload_image_asset");
+    expect(upload?.inputSchema.properties).not.toHaveProperty("filePath");
+    expect(upload?.inputSchema.required).toContain("imageBase64");
+    expect(upload?.inputSchema.required).toContain("filename");
+    expect(upload?.description).not.toContain("filePath");
+    expect(JSON.stringify(upload?.inputSchema)).not.toContain("filePath");
+
+    const filePathAttempt = await handleToolCall(
+      "upload_image_asset",
+      { filePath: "/tmp/logo.png" },
+      { profile: "muse" }
+    );
+    expect(filePathAttempt.isError).toBe(true);
+    expect(filePathAttempt.content[0]?.text).toContain("imageBase64");
+    expect(filePathAttempt.content[0]?.text).toContain("filename");
+
+    const urlAttempt = await handleToolCall(
+      "upload_image_asset",
+      { url: "https://example.com/logo.png" },
+      { profile: "muse" }
+    );
+    expect(urlAttempt.isError).toBe(true);
+    expect(urlAttempt.content[0]?.text).toContain("imageBase64");
+    expect(urlAttempt.content[0]?.text).toContain("crop_image_asset");
+  });
+
+  it("strips local-only file-path params from hosted remote standard profile while keeping local stdio intact", () => {
+    const localStandard = getToolsForProfile(tools, "standard");
+    const remoteStandard = getToolsForProfile(tools, "standard", {
+      remoteOnly: true,
+    });
+
+    for (const [toolName, omittedKeys] of Object.entries(
+      REMOTE_OMITTED_LOCAL_FILE_PARAMS
+    )) {
+      const localTool = localStandard.find((t) => t.name === toolName);
+      const remoteTool = remoteStandard.find((t) => t.name === toolName);
+      expect(localTool).toBeDefined();
+      expect(remoteTool).toBeDefined();
+      for (const key of omittedKeys) {
+        expect(localTool?.inputSchema.properties).toHaveProperty(key);
+        expect(remoteTool?.inputSchema.properties).not.toHaveProperty(key);
+      }
+    }
+
+    const remoteUpload = remoteStandard.find(
+      (t) => t.name === "upload_image_asset"
+    );
+    expect(remoteUpload?.inputSchema.required).toContain("imageBase64");
+    expect(remoteUpload?.inputSchema.required).toContain("filename");
+    const remoteAttach = remoteStandard.find(
+      (t) => t.name === "attach_product_file"
+    );
+    expect(remoteAttach?.inputSchema.required).toContain("productId");
+    expect(remoteAttach?.inputSchema.required).toContain("url");
+  });
+
   it("exposes curated prompts on the Muse server referencing only Muse tools", async () => {
     const server = createSequenzyMcpServer({ profile: "muse" });
     const client = new Client({ name: "muse-test", version: "1.0.0" });
@@ -275,14 +334,27 @@ describe("Claude MCP profile", () => {
     }
   });
 
-  it("preserves every top-level input property from standard so valid calls still pass validation", () => {
+  it("preserves every non-local top-level input property from standard so valid calls still pass validation", () => {
     const standardByName = new Map(tools.map((tool) => [tool.name, tool]));
     for (const tool of claudeTools) {
       const standard = standardByName.get(tool.name);
+      const omitted = new Set(
+        REMOTE_OMITTED_LOCAL_FILE_PARAMS[tool.name] ?? []
+      );
+      const expectedKeys = Object.keys(
+        standard?.inputSchema.properties ?? {}
+      ).filter((key) => !omitted.has(key));
       expect(Object.keys(tool.inputSchema.properties ?? {}).sort()).toEqual(
-        Object.keys(standard?.inputSchema.properties ?? {}).sort()
+        expectedKeys.sort()
       );
     }
+    const upload = claudeTools.find(
+      (tool) => tool.name === "upload_image_asset"
+    );
+    expect(upload?.description).not.toContain("filePath");
+    expect(upload?.inputSchema.properties).not.toHaveProperty("filePath");
+    expect(upload?.inputSchema.required).toContain("imageBase64");
+    expect(upload?.inputSchema.required).toContain("filename");
   });
 
   it("marks every non-read-only write tool destructive per Anthropic's checklist", () => {

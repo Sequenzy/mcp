@@ -71,6 +71,7 @@ interface CreateSequenzyMcpServerOptions extends ToolsetVisibilityOptions {
     context: McpRequestContext
   ) => void | Promise<void>;
   profile?: SequenzyMcpProfile;
+  remoteOnly?: boolean | undefined;
 }
 
 async function withRequestContext<T>(
@@ -100,17 +101,19 @@ export function createSequenzyMcpServer(
   options: CreateSequenzyMcpServerOptions = {}
 ) {
   const profile = options.profile ?? "standard";
+  const remoteOnly =
+    options.remoteOnly ??
+    (profile !== "standard" || Boolean(options.getRequestContext));
   const toolsetOptions: ToolsetVisibilityOptions = {
     enabledToolsets: options.enabledToolsets,
     showAllToolsets: options.showAllToolsets,
     hideNicheToolsets: options.hideNicheToolsets,
   };
   const visibility = resolveToolsetVisibility(toolsetOptions);
-  const profileTools = getVisibleToolsForProfile(
-    tools,
-    profile,
-    toolsetOptions
-  );
+  const profileTools = getVisibleToolsForProfile(tools, profile, {
+    ...toolsetOptions,
+    remoteOnly,
+  });
   const hiddenToolsetsHint =
     profile === "standard"
       ? buildHiddenToolsetsHint(visibility.enabled, visibility.showAll)
@@ -226,6 +229,7 @@ export function createSequenzyMcpServer(
     return withRequestContext(options, () =>
       handleToolCall(name, args ?? {}, {
         profile,
+        remoteOnly,
         ...toolsetOptions,
       })
     );

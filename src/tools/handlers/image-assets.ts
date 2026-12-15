@@ -48,31 +48,25 @@ export async function handleImageAssetTools(
   }
 
   const filename = optionalString(args, "filename");
-  if (imageBase64 !== undefined && filename === undefined) {
-    throw new Error(
-      "`filename` is required with `imageBase64` when calling `upload_image_asset`."
-    );
-  }
 
-  const sourceWidth = optionalBoundedNumber(
+  const rawSourceWidth = optionalBoundedNumber(
     args,
     "sourceWidth",
     1,
     20000,
     true
   );
-  const sourceHeight = optionalBoundedNumber(
+  const rawSourceHeight = optionalBoundedNumber(
     args,
     "sourceHeight",
     1,
     20000,
     true
   );
-  if ((sourceWidth === undefined) !== (sourceHeight === undefined)) {
-    throw new Error(
-      "Provide both `sourceWidth` and `sourceHeight` when calling `upload_image_asset`."
-    );
-  }
+  const hasBothDimensions =
+    rawSourceWidth !== undefined && rawSourceHeight !== undefined;
+  const sourceWidth = hasBothDimensions ? rawSourceWidth : undefined;
+  const sourceHeight = hasBothDimensions ? rawSourceHeight : undefined;
 
   const displayWidthPercent =
     optionalBoundedNumber(args, "displayWidthPercent", 1, 100, false) ?? 100;
@@ -85,11 +79,6 @@ export async function handleImageAssetTools(
   ) {
     throw new Error(
       "`objectFit` must be 'cover' or 'contain' when calling `upload_image_asset`."
-    );
-  }
-  if (objectFit !== undefined && cropHeight === undefined) {
-    throw new Error(
-      "`objectFit` can only be used with `cropHeight` when calling `upload_image_asset`."
     );
   }
 

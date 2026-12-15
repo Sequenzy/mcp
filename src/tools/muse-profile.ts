@@ -2,6 +2,7 @@ import type { JsonSchemaObject, Tool } from "../mcp-types.js";
 
 import { emailBlockGuidanceHint } from "./descriptions.js";
 import { OPENAI_SIZE_TEXT_REWRITES } from "./openai-size-rewrites.js";
+import { stripLocalFileUploadParams } from "./remote-file-uploads.js";
 import { collapseRepeatedSchemasAcrossTools } from "./schema-collapse.js";
 import {
   compactToolDescription,
@@ -233,6 +234,8 @@ const MUSE_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
     "Read a sending domain's DNS verification and sending readiness. Call verify_sending_domain to run a fresh check.",
   verify_sending_domain:
     "Run a fresh DNS check for a configured sending domain and return DNS verification and sending readiness (read readiness.reason when readyToSend is false).",
+  upload_image_asset:
+    "Upload a PNG, JPEG, GIF, or WebP image (up to 10MB) using imageBase64 and filename; returns a hosted URL and ready-to-insert imageBlock.",
 };
 
 const MUSE_SCHEMA_TEXT_REWRITES: ReadonlyArray<readonly [RegExp, string]> = [
@@ -288,6 +291,7 @@ function buildCompactProfileTools(
 ): Tool[] {
   const compacted = tools
     .filter((tool) => allowedNames.has(tool.name))
+    .map(stripLocalFileUploadParams)
     .map(({ outputSchema, ...tool }) => {
       const description = resolveMuseToolDescription(tool);
       return {

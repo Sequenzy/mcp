@@ -40,6 +40,7 @@ export const tools: Tool[] = toolDefinitions
 
 interface HandleToolCallOptions extends ToolsetVisibilityOptions {
   profile?: SequenzyMcpProfile;
+  remoteOnly?: boolean | undefined;
 }
 
 function isRecoverablePartialResult(name: string, result: unknown): boolean {
@@ -77,7 +78,9 @@ export async function handleToolCall(
     profile === "openai" ? getOpenAiToolTarget(name) : { handlerName: name };
   const handlerName = target.handlerName;
   try {
-    const tool = getProfileToolByName(tools, profile, name);
+    const tool = getProfileToolByName(tools, profile, name, {
+      remoteOnly: options.remoteOnly,
+    });
     if (!tool) {
       throw new Error(`Tool is not available on this MCP surface: ${name}`);
     }
@@ -128,7 +131,11 @@ export async function handleToolCall(
       const includeSchemas = handlerArgs.includeSchemas === true;
       const visibility = resolveToolsetVisibility(options);
       const standardByName = includeSchemas
-        ? new Map(getToolsForProfile(tools, "standard").map((t) => [t.name, t]))
+        ? new Map(
+            getToolsForProfile(tools, "standard", {
+              remoteOnly: options.remoteOnly,
+            }).map((t) => [t.name, t])
+          )
         : null;
       const matched = requestedToolset
         ? NICHE_TOOLSETS.filter((ts) => ts.id === requestedToolset)

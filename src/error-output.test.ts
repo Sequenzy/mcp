@@ -424,6 +424,117 @@ it("strict-profile machine codes cannot echo sensitive API data", () => {
   }
 });
 
+it("redacts PEM and JSON private keys in MCP error details", () => {
+  const err = new Error(
+    'Failed with -----BEGIN PRIVATE KEY-----\nDUMMY_MCP_APNS_KEY\n-----END PRIVATE KEY----- and {"private_key":"DUMMY_MCP_FCM_KEY"}'
+  );
+  const standardText = formatMcpError(err);
+  const strictText = formatMcpError(err, { includeDetails: false });
+  for (const output of [standardText, strictText]) {
+    expect(output).not.toContain("DUMMY_MCP_APNS_KEY");
+    expect(output).not.toContain("DUMMY_MCP_FCM_KEY");
+    expect(output).toContain("[redacted private key]");
+  }
+});
+
+it("redacts reflected privateKey and JSON-escaped serviceAccount.private_key in 422 and local errors across standard and strict modes", () => {
+  const ios422Raw = JSON.stringify({
+    type: "validation",
+    on: "body",
+    property: "/privateKey",
+    message: "Expected string length less or equal to 4096",
+    expected: { privateKey: "" },
+    found: {
+      keyId: "ABC123DEFG",
+      privateKey: "DUMMY_MCP_422_APNS_SECRET",
+    },
+    errors: [
+      {
+        path: "/privateKey",
+        value: "DUMMY_MCP_422_PATH_APNS_SECRET",
+        message: "Expected string length less or equal to 4096",
+      },
+    ],
+  });
+  const ios422 = new McpApiError(
+    "Expected string length less or equal to 4096",
+    422,
+    ios422Raw,
+    "VALIDATION_ERROR",
+    {
+      description: 'Invalid privateKey {"privateKey":"DUMMY_MCP_CTX_SECRET"}',
+    }
+  );
+  const iosStandard = formatMcpError(ios422);
+  const iosStandardStructured = JSON.stringify(buildMcpErrorResult(ios422));
+  const iosStrict = formatMcpError(ios422, { includeDetails: false });
+  const iosStrictStructured = JSON.stringify(
+    buildMcpErrorResult(ios422, { includeDetails: false })
+  );
+  for (const output of [
+    iosStandard,
+    iosStandardStructured,
+    iosStrict,
+    iosStrictStructured,
+  ]) {
+    expect(output).not.toContain("DUMMY_MCP_422_APNS_SECRET");
+    expect(output).not.toContain("DUMMY_MCP_422_PATH_APNS_SECRET");
+    expect(output).not.toContain("DUMMY_MCP_CTX_SECRET");
+  }
+  expect(iosStandard).toContain("[redacted private key]");
+  expect(iosStandard).toContain("ABC123DEFG");
+  expect(iosStrict).not.toContain("Details:");
+
+  const android422Raw = JSON.stringify({
+    type: "validation",
+    on: "body",
+    property: "/serviceAccount",
+    message: "Expected union value",
+    found: {
+      serviceAccount: JSON.stringify({
+        type: "service_account",
+        project_id: "demo-project",
+        private_key: "DUMMY_MCP_422_ESCAPED_FCM_SECRET",
+      }),
+    },
+    errors: [
+      {
+        path: "/serviceAccount",
+        value: JSON.stringify({
+          type: "service_account",
+          project_id: "demo-project",
+          private_key: "DUMMY_MCP_422_ERR_FCM_SECRET",
+        }),
+      },
+    ],
+  });
+  const android422 = new McpApiError(
+    "Expected union value",
+    422,
+    android422Raw
+  );
+  const androidStandard = formatMcpError(android422);
+  const androidStrict = formatMcpError(android422, { includeDetails: false });
+  for (const output of [androidStandard, androidStrict]) {
+    expect(output).not.toContain("DUMMY_MCP_422_ESCAPED_FCM_SECRET");
+    expect(output).not.toContain("DUMMY_MCP_422_ERR_FCM_SECRET");
+  }
+  expect(androidStandard).toContain("[redacted private key]");
+  expect(androidStandard).toContain("demo-project");
+  expect(androidStrict).not.toContain("Details:");
+
+  const localReflected = new Error(
+    'Validation body: {"found":{"privateKey":"DUMMY_MCP_LOCAL_APNS","serviceAccount":"{\\"type\\":\\"service_account\\",\\"private_key\\":\\"DUMMY_MCP_LOCAL_FCM\\"}"}}'
+  );
+  const localStandard = formatMcpError(localReflected);
+  const localStrict = formatMcpError(localReflected, { includeDetails: false });
+  for (const output of [localStandard, localStrict]) {
+    expect(output).not.toContain("DUMMY_MCP_LOCAL_APNS");
+    expect(output).not.toContain("DUMMY_MCP_LOCAL_FCM");
+    expect(output).toContain("[redacted private key]");
+  }
+});
+
 describe("segment reference limit errors", () => {
   // The API body a too-deep segment count returns, as the MCP runtime parses it.
   const apiFailure = (code: string) =>

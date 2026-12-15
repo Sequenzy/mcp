@@ -13943,6 +13943,183 @@ describe("image asset tools", () => {
     });
   });
 
+  it("accepts URL-safe unpadded base64 and RFC 2397 data URLs with parameters, while rejecting malformed padding", async () => {
+    mockApiRequest
+      .mockResolvedValueOnce({
+        uploadUrl:
+          "https://api.sequenzy.com/api/v1/media/upload-bytes?key=a.png",
+        key: "a.png",
+        fileName: "a.png",
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        asset: { id: "media_1", url: "https://images.example.com/a.png" },
+      });
+
+    // Bytes [251, 255] encode as "+/8=" in standard base64, "-_8" in URL-safe unpadded base64.
+    const urlSafe = await handleToolCall("upload_image_asset", {
+      imageBase64: "data:image/png;charset=utf-8;base64,-_8",
+      filename: "a.png",
+    });
+    expect(urlSafe.isError).toBeUndefined();
+    expect(mockApiUploadRequest).toHaveBeenCalledWith(
+      "https://api.sequenzy.com/api/v1/media/upload-bytes?key=a.png",
+      Buffer.from([251, 255]),
+      "image/png",
+      undefined
+    );
+
+    const badPadding = await handleToolCall("upload_image_asset", {
+      imageBase64: "A==",
+      filename: "a.png",
+    });
+    expect(badPadding.isError).toBe(true);
+    expect(badPadding.content[0]?.text).toContain("valid base64");
+  });
+
+  it("infers image type and filename when imageBase64 omits filename and forgives optional layout hints", async () => {
+    const pngBytes = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00,
+    ]);
+    mockApiRequest
+      .mockResolvedValueOnce({
+        uploadUrl:
+          "https://api.sequenzy.com/api/v1/media/upload-bytes?key=hero-banner.png",
+        key: "hero-banner.png",
+        fileName: "hero-banner.png",
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        asset: {
+          id: "media_inferred",
+          filename: "hero-banner.png",
+          url: "https://images.example.com/hero-banner.png",
+          altText: "Hero Banner!",
+        },
+      });
+
+    const inferredPng = await handleToolCall("upload_image_asset", {
+      imageBase64: pngBytes.toString("base64"),
+      altText: "Hero Banner!",
+      objectFit: "cover",
+      sourceWidth: 800,
+    });
+    expect(inferredPng.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenNthCalledWith(
+      1,
+      "POST",
+      "/api/v1/media/upload-url",
+      {
+        filename: "hero-banner.png",
+        contentType: "image/png",
+        fileSizeBytes: pngBytes.byteLength,
+      },
+      undefined
+    );
+    expect(mockApiRequest).toHaveBeenNthCalledWith(
+      2,
+      "POST",
+      "/api/v1/media/complete-upload",
+      {
+        key: "hero-banner.png",
+        filename: "hero-banner.png",
+        contentType: "image/png",
+        fileSizeBytes: pngBytes.byteLength,
+        altText: "Hero Banner!",
+      },
+      undefined
+    );
+    expect(inferredPng.structuredContent?.["imageBlock"]).toEqual({
+      type: "image",
+      src: "https://images.example.com/hero-banner.png",
+      alt: "Hero Banner!",
+      width: 100,
+      widthType: "percent",
+    });
+
+    const jpegBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+    mockApiRequest
+      .mockResolvedValueOnce({
+        uploadUrl:
+          "https://api.sequenzy.com/api/v1/media/upload-bytes?key=image.jpg",
+        key: "image.jpg",
+        fileName: "image.jpg",
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        asset: {
+          id: "media_jpg",
+          filename: "image.jpg",
+          url: "https://images.example.com/image.jpg",
+          altText: "image",
+        },
+      });
+
+    const inferredJpeg = await handleToolCall("upload_image_asset", {
+      imageBase64: `data:image/jpeg;base64,${jpegBytes.toString("base64")}`,
+    });
+    expect(inferredJpeg.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenNthCalledWith(
+      3,
+      "POST",
+      "/api/v1/media/upload-url",
+      {
+        filename: "image.jpg",
+        contentType: "image/jpeg",
+        fileSizeBytes: jpegBytes.byteLength,
+      },
+      undefined
+    );
+
+    mockApiRequest
+      .mockResolvedValueOnce({
+        uploadUrl:
+          "https://api.sequenzy.com/api/v1/media/upload-bytes?key=image.png",
+        key: "image.png",
+        fileName: "image.png",
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        asset: {
+          id: "media_octet",
+          filename: "image.png",
+          url: "https://images.example.com/image.png",
+          altText: "image",
+        },
+      })
+      .mockResolvedValueOnce({
+        uploadUrl:
+          "https://api.sequenzy.com/api/v1/media/upload-bytes?key=image.png",
+        key: "image.png",
+        fileName: "image.png",
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        asset: {
+          id: "media_empty_mime",
+          filename: "image.png",
+          url: "https://images.example.com/image.png",
+          altText: "image",
+        },
+      });
+
+    const octetStreamPng = await handleToolCall("upload_image_asset", {
+      imageBase64: `data:application/octet-stream;base64,${pngBytes.toString("base64")}`,
+    });
+    expect(octetStreamPng.isError).toBeUndefined();
+
+    const emptyMediaTypePng = await handleToolCall("upload_image_asset", {
+      imageBase64: `data:;base64,${pngBytes.toString("base64")}`,
+    });
+    expect(emptyMediaTypePng.isError).toBeUndefined();
+
+    const svgRejected = await handleToolCall("upload_image_asset", {
+      imageBase64: `data:image/svg+xml;base64,${Buffer.from("<svg></svg>").toString("base64")}`,
+    });
+    expect(svgRejected.isError).toBe(true);
+    expect(svgRejected.content[0]?.text).toContain("Unsupported image type");
+  });
+
   describe("crop_image_asset", () => {
     const original =
       "https://images.sequenzy.com/email-images/company_123/u1/team.jpg";

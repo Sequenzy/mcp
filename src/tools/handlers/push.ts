@@ -1,5 +1,65 @@
-import { apiRequest } from "../../runtime.js";
+import { apiRequest, getSelectedCompanyId } from "../../runtime.js";
+import { isRecord } from "../common-primitives.js";
 import { requiredString } from "../internal.js";
+
+// Sequenzy company IDs are alphanumeric/cuid2-style tokens; restricting
+// interpolated IDs prevents shell or flag injection across POSIX and Windows.
+const SAFE_CLI_COMPANY_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+
+function getSafeCliCompanyId(
+  companyId: string | null | undefined
+): string | undefined {
+  if (typeof companyId !== "string") return undefined;
+  return SAFE_CLI_COMPANY_ID_PATTERN.test(companyId) ? companyId : undefined;
+}
+
+/**
+ * Browserless CLI commands returned with `get_push_settings` so agents on
+ * surfaces that omit credential tools (such as the OpenAI-reviewed route) or
+ * users who want private keys kept off chat can configure APNs/FCM locally.
+ */
+export function buildPushCliSetup(companyId?: string | null) {
+  const safeCompanyId = getSafeCliCompanyId(companyId);
+  const companyFlag = safeCompanyId ? ` --company ${safeCompanyId}` : "";
+  return {
+    ios: {
+      command: `npx -y @sequenzy/cli@latest push ios set --key-file AuthKey_KEYID.p8 --key-id KEYID --team-id TEAMID --bundle-id com.example.app --environment production${companyFlag}`,
+      stdinCommand: `npx -y @sequenzy/cli@latest push ios set --key-file - --key-id KEYID --team-id TEAMID --bundle-id com.example.app --environment production${companyFlag} < AuthKey_KEYID.p8`,
+      note: "Use --environment sandbox for Xcode development builds. The CLI uploads the .p8 private key directly to Sequenzy for encrypted storage (never returned) instead of passing it through chat.",
+    },
+    android: {
+      command: `npx -y @sequenzy/cli@latest push android set --service-account-file ./firebase-key.json${companyFlag}`,
+      stdinCommand: `npx -y @sequenzy/cli@latest push android set --service-account-file -${companyFlag} < ./firebase-key.json`,
+      note: "The Firebase service account needs the Firebase Cloud Messaging API Admin role. The CLI uploads the service account JSON directly to Sequenzy for encrypted storage (never returned) instead of passing it through chat.",
+    },
+    statusCommand: `npx -y @sequenzy/cli@latest push settings${companyFlag} --json`,
+    requiredScope: "integrations:manage",
+    requiredRole:
+      "owner or admin (marketer and viewer keys cannot change push settings)",
+    usageNote: safeCompanyId
+      ? `Use npx -y @sequenzy/cli@latest so an older global sequenzy binary does not miss \`push\`. Authenticate with SEQUENZY_API_KEY or \`npx -y @sequenzy/cli@latest login\`. These commands target workspace ${safeCompanyId} via --company.`
+      : "Use npx -y @sequenzy/cli@latest so an older global sequenzy binary does not miss `push`. Authenticate with SEQUENZY_API_KEY or `npx -y @sequenzy/cli@latest login`, and pass --company <id> when a personal key has access to multiple workspaces.",
+  } as const;
+}
+
+export const PUSH_CLI_SETUP = buildPushCliSetup();
+
+function withPushCliSetup(
+  response: unknown,
+  fallbackCompanyId?: string | null
+): unknown {
+  if (!isRecord(response) || response.success === false) {
+    return response;
+  }
+  const resolvedCompanyId =
+    typeof response.companyId === "string"
+      ? response.companyId
+      : fallbackCompanyId;
+  return {
+    ...response,
+    cliSetup: buildPushCliSetup(resolvedCompanyId),
+  };
+}
 
 const CONTENT_KEYS = [
   "title",
@@ -58,14 +118,14 @@ export async function handlePushTools(
   let result: unknown;
 
   switch (name) {
-    case "get_push_settings":
-      result = await apiRequest(
-        "GET",
-        "/api/v1/push/settings",
-        undefined,
-        companyId
+    case "get_push_settings": {
+      const effectiveCompanyId = companyId ?? getSelectedCompanyId();
+      result = withPushCliSetup(
+        await apiRequest("GET", "/api/v1/push/settings", undefined, companyId),
+        effectiveCompanyId
       );
       break;
+    }
     case "update_web_push_settings":
       if (args.enabled === undefined && args.defaultIconUrl === undefined) {
         throw new Error(

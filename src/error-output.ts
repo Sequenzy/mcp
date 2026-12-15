@@ -87,6 +87,141 @@ function normalizeMcpError(error: unknown): {
   };
 }
 
+const PRIVATE_KEY_PLACEHOLDER = "[redacted private key]";
+const PRIVATE_KEY_FIELD_PATTERN = /^private[_-]?key$/i;
+const PRIVATE_KEY_PATH_SEGMENT_PATTERN =
+  /(?:^|\/|\.)private[_-]?key(?:$|\/|\.)/i;
+const JSON_PRIVATE_KEY_PATTERN =
+  /("(?:private_key|privateKey)"\s*:\s*")((?:\\.|[^"\\])+)("|$)/g;
+const ESCAPED_JSON_PRIVATE_KEY_PATTERN =
+  /(\\"(?:private_key|privateKey)\\"\s*:\s*\\")((?:\\\\\\\\|\\\\\\"|\\\\[^"\\]|\\[^"\\]|[^"\\])+)(\\"|$)/g;
+const PEM_CLOSED_PRIVATE_KEY_PATTERN =
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/gi;
+const PEM_UNCLOSED_PRIVATE_KEY_PATTERN =
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:\\[^"]|[^"\\])*/gi;
+
+function redactPrivateKeyPatterns(text: string): string {
+  return text
+    .replace(JSON_PRIVATE_KEY_PATTERN, `$1${PRIVATE_KEY_PLACEHOLDER}$3`)
+    .replace(ESCAPED_JSON_PRIVATE_KEY_PATTERN, `$1${PRIVATE_KEY_PLACEHOLDER}$3`)
+    .replace(PEM_CLOSED_PRIVATE_KEY_PATTERN, PRIVATE_KEY_PLACEHOLDER)
+    .replace(PEM_UNCLOSED_PRIVATE_KEY_PATTERN, PRIVATE_KEY_PLACEHOLDER);
+}
+
+function getValidationPathHint(
+  record: Record<string, unknown>
+): string | undefined {
+  if (typeof record["path"] === "string") return record["path"];
+  if (typeof record["property"] === "string") return record["property"];
+  return undefined;
+}
+
+function tryParseJsonObject(value: string): object | null {
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function redactPrivateKeysInJsonString(
+  value: string,
+  depth: number
+): { value: string; changed: boolean } {
+  const parsed = tryParseJsonObject(value);
+  if (parsed) {
+    const inner = redactPrivateKeysInJsonValue(parsed, depth + 1);
+    if (inner.changed) {
+      return { value: JSON.stringify(inner.value), changed: true };
+    }
+  }
+  const redacted = redactPrivateKeyPatterns(value);
+  return { value: redacted, changed: redacted !== value };
+}
+
+function redactPrivateKeysInJsonArray(
+  items: unknown[],
+  depth: number
+): { value: unknown[]; changed: boolean } {
+  let changed = false;
+  const next = items.map((item) => {
+    const result = redactPrivateKeysInJsonValue(item, depth + 1);
+    if (result.changed) changed = true;
+    return result.value;
+  });
+  return changed
+    ? { value: next, changed: true }
+    : { value: items, changed: false };
+}
+
+function shouldRedactEntry(
+  key: string,
+  entry: unknown,
+  reflectsPrivateKeyValue: boolean
+): boolean {
+  if (typeof entry !== "string" || entry.length === 0) return false;
+  if (PRIVATE_KEY_FIELD_PATTERN.test(key)) return true;
+  return reflectsPrivateKeyValue && (key === "value" || key === "found");
+}
+
+function redactPrivateKeysInJsonObject(
+  record: Record<string, unknown>,
+  depth: number
+): { value: Record<string, unknown>; changed: boolean } {
+  const pathHint = getValidationPathHint(record);
+  const reflectsPrivateKeyValue =
+    pathHint !== undefined && PRIVATE_KEY_PATH_SEGMENT_PATTERN.test(pathHint);
+  let changed = false;
+  const next: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(record)) {
+    if (shouldRedactEntry(key, entry, reflectsPrivateKeyValue)) {
+      next[key] = PRIVATE_KEY_PLACEHOLDER;
+      if (entry !== PRIVATE_KEY_PLACEHOLDER) changed = true;
+      continue;
+    }
+    const result = redactPrivateKeysInJsonValue(entry, depth + 1);
+    if (result.changed) changed = true;
+    next[key] = result.value;
+  }
+  return changed
+    ? { value: next, changed: true }
+    : { value: record, changed: false };
+}
+
+function redactPrivateKeysInJsonValue(
+  value: unknown,
+  depth = 0
+): { value: unknown; changed: boolean } {
+  if (depth > 8) return { value, changed: false };
+  if (typeof value === "string") {
+    return redactPrivateKeysInJsonString(value, depth);
+  }
+  if (Array.isArray(value)) {
+    return redactPrivateKeysInJsonArray(value, depth);
+  }
+  if (value && typeof value === "object") {
+    return redactPrivateKeysInJsonObject(
+      value as Record<string, unknown>,
+      depth
+    );
+  }
+  return { value, changed: false };
+}
+
+function redactPrivateKeys(text: string): string {
+  const parsed = tryParseJsonObject(text);
+  if (parsed) {
+    const redacted = redactPrivateKeysInJsonValue(parsed);
+    if (redacted.changed) {
+      return redactPrivateKeyPatterns(JSON.stringify(redacted.value));
+    }
+  }
+  return redactPrivateKeyPatterns(text);
+}
+
 function getSafeLocalErrorDetails(error: unknown): string | undefined {
   if (!(error instanceof Error) || error instanceof McpApiError) {
     return undefined;
@@ -95,7 +230,7 @@ function getSafeLocalErrorDetails(error: unknown): string | undefined {
   const message = error.message.trim();
   if (!message) return undefined;
 
-  return message
+  return redactPrivateKeys(message)
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted email]")
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}\b/g, "Bearer [redacted]")
     .replace(/\bseq_(?:user_)?[A-Za-z0-9_-]{8,}\b/g, "[redacted key]");
@@ -443,13 +578,15 @@ export function formatMcpError(
   // Older verification errors can contain a second, unbound fallback URL.
   const details =
     includeDetails && normalized.code !== "EMAIL_VERIFICATION_REQUIRED"
-      ? normalized.rawDetails?.trim() || normalized.message.trim()
+      ? redactPrivateKeys(
+          normalized.rawDetails?.trim() || normalized.message.trim()
+        )
       : getSafeLocalErrorDetails(error);
 
   return [
-    `Sequenzy MCP error: ${descriptor.title}`,
-    `Description: ${descriptor.description}`,
-    `How to fix: ${descriptor.howToFix}`,
+    `Sequenzy MCP error: ${redactPrivateKeys(descriptor.title)}`,
+    `Description: ${redactPrivateKeys(descriptor.description)}`,
+    `How to fix: ${redactPrivateKeys(descriptor.howToFix)}`,
     `Docs: ${descriptor.docsUrl}`,
     ...(details ? [`Details: ${details}`] : []),
   ].join("\n");
@@ -496,11 +633,11 @@ export function buildMcpErrorResult(
         normalized.statusCode,
         "TOOL_ERROR"
       ),
-      message: descriptor.description,
+      message: redactPrivateKeys(descriptor.description),
       ...(normalized.statusCode !== undefined
         ? { statusCode: normalized.statusCode }
         : {}),
-      howToFix: descriptor.howToFix,
+      howToFix: redactPrivateKeys(descriptor.howToFix),
       docsUrl: descriptor.docsUrl,
       ...(error instanceof McpApiError && error.retryAfterSeconds !== undefined
         ? { retryAfterSeconds: error.retryAfterSeconds }

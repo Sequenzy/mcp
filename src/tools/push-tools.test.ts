@@ -8,24 +8,28 @@ type ApiRequestMock = (
 ) => Promise<unknown>;
 
 const mockApiRequest = mock<ApiRequestMock>(async () => ({ success: true }));
+const mockSelectedCompanyId = mock<() => string | null>(() => null);
 
 await mock.module("../runtime.js", () => ({
   areLocalFileUploadsEnabled: () => false,
   apiRequest: mockApiRequest,
   apiUploadRequest: mock(async () => undefined),
-  getSelectedCompanyId: () => null,
+  getSelectedCompanyId: mockSelectedCompanyId,
   getCompanyKeyIdentity: () => null,
   setSelectedCompanyId: () => undefined,
 }));
 
 const { handleToolCall, tools } = await import("./index.js");
 const { OPENAI_EXCLUDED_TOOL_NAMES } = await import("./openai-profile.js");
+const { getToolsForProfile } = await import("./profiles.js");
 const { pushToolDefinitions } = await import("./definitions/push.js");
 
 describe("push MCP tools", () => {
   beforeEach(() => {
     mockApiRequest.mockReset();
     mockApiRequest.mockResolvedValue({ success: true });
+    mockSelectedCompanyId.mockReset();
+    mockSelectedCompanyId.mockReturnValue(null);
   });
 
   const cases: [string, Record<string, unknown>, string, string, unknown][] = [
@@ -305,10 +309,318 @@ describe("push MCP tools", () => {
     expect(mockApiRequest).not.toHaveBeenCalled();
   });
 
-  it("keeps credential tools off the OpenAI-reviewed surface", () => {
+  it("keeps credential tools off the OpenAI-reviewed surface", async () => {
     expect(OPENAI_EXCLUDED_TOOL_NAMES.has("set_apns_credentials")).toBe(true);
     expect(OPENAI_EXCLUDED_TOOL_NAMES.has("set_fcm_credentials")).toBe(true);
+    expect(OPENAI_EXCLUDED_TOOL_NAMES.has("register_push_device")).toBe(true);
     expect(OPENAI_EXCLUDED_TOOL_NAMES.has("send_push_campaign")).toBe(false);
+
+    const openAiTools = getToolsForProfile(tools, "openai");
+    const openAiNames = new Set(openAiTools.map((tool) => tool.name));
+    expect(openAiNames.has("set_apns_credentials")).toBe(false);
+    expect(openAiNames.has("set_fcm_credentials")).toBe(false);
+    expect(openAiNames.has("register_push_device")).toBe(false);
+    expect(openAiNames.has("get_push_settings")).toBe(true);
+    expect(openAiNames.has("remove_apns_credentials")).toBe(true);
+    expect(openAiNames.has("remove_fcm_credentials")).toBe(true);
+
+    const removeApnsDesc =
+      openAiTools.find((tool) => tool.name === "remove_apns_credentials")
+        ?.description ?? "";
+    const removeFcmDesc =
+      openAiTools.find((tool) => tool.name === "remove_fcm_credentials")
+        ?.description ?? "";
+    expect(removeApnsDesc).toContain(
+      "npx -y @sequenzy/cli@latest push ios set"
+    );
+    expect(removeFcmDesc).toContain(
+      "npx -y @sequenzy/cli@latest push android set"
+    );
+
+    const blocked = await handleToolCall(
+      "set_apns_credentials",
+      {
+        companyId: "c1",
+        keyId: "ABC123DEFG",
+        teamId: "DEF123GHIJ",
+        bundleId: "com.example.app",
+        privateKey: "-----BEGIN PRIVATE KEY-----",
+      },
+      { profile: "openai" }
+    );
+    expect(blocked.isError).toBe(true);
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
+
+  it("exposes browserless CLI setup commands from get_push_settings on both standard and OpenAI profiles", async () => {
+    const apiPayload = {
+      success: true,
+      push: {
+        web: { enabled: false, vapidPublicKey: null },
+        ios: {
+          configured: false,
+          keyId: null,
+          teamId: null,
+          bundleId: null,
+          environment: null,
+          lastError: null,
+          lastErrorAt: null,
+        },
+        android: {
+          configured: false,
+          projectId: null,
+          clientEmail: null,
+          lastError: null,
+          lastErrorAt: null,
+        },
+        defaultIconUrl: null,
+        brandIconUrl: null,
+        devices: {
+          active: { web: 0, ios: 0, android: 0 },
+          identifiedActive: 0,
+          totalActive: 0,
+        },
+      },
+      message:
+        "Push is not set up yet. Enable web push or add APNs/Firebase credentials.",
+    };
+
+    for (const profile of ["standard", "openai"] as const) {
+      mockApiRequest.mockResolvedValueOnce(apiPayload);
+      const result = await handleToolCall(
+        "get_push_settings",
+        { companyId: "c1" },
+        { profile }
+      );
+      expect(result.isError).toBeUndefined();
+      const structured = result.structuredContent as {
+        cliSetup?: {
+          ios?: { command: string; stdinCommand: string; note: string };
+          android?: { command: string; stdinCommand: string; note: string };
+          statusCommand?: string;
+          requiredScope?: string;
+          requiredRole?: string;
+          usageNote?: string;
+        };
+      };
+      expect(structured.cliSetup?.ios?.command).toContain(
+        "npx -y @sequenzy/cli@latest push ios set --key-file"
+      );
+      expect(structured.cliSetup?.ios?.command).toContain("--company c1");
+      expect(structured.cliSetup?.ios?.stdinCommand).toContain("--key-file -");
+      expect(structured.cliSetup?.ios?.stdinCommand).toContain(
+        "--company c1 < AuthKey_KEYID.p8"
+      );
+      expect(structured.cliSetup?.ios?.note).toContain(
+        "directly to Sequenzy for encrypted storage"
+      );
+      expect(structured.cliSetup?.ios?.note).not.toContain(
+        "stays on your machine"
+      );
+      expect(structured.cliSetup?.android?.command).toContain(
+        "npx -y @sequenzy/cli@latest push android set --service-account-file"
+      );
+      expect(structured.cliSetup?.android?.command).toContain("--company c1");
+      expect(structured.cliSetup?.android?.stdinCommand).toContain(
+        "--service-account-file -"
+      );
+      expect(structured.cliSetup?.android?.stdinCommand).toContain(
+        "--company c1 < ./firebase-key.json"
+      );
+      expect(structured.cliSetup?.android?.note).toContain(
+        "directly to Sequenzy for encrypted storage"
+      );
+      expect(structured.cliSetup?.android?.note).not.toContain(
+        "stays on your machine"
+      );
+      expect(structured.cliSetup?.statusCommand).toBe(
+        "npx -y @sequenzy/cli@latest push settings --company c1 --json"
+      );
+      expect(structured.cliSetup?.requiredScope).toBe("integrations:manage");
+      expect(structured.cliSetup?.requiredRole).toContain("owner or admin");
+      expect(structured.cliSetup?.usageNote).toContain(
+        "npx -y @sequenzy/cli@latest"
+      );
+    }
+  });
+
+  it("explains that CLI uploads push keys directly to Sequenzy for encrypted storage rather than staying local", async () => {
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      push: {},
+      message: "ok",
+    });
+    const result = await handleToolCall("get_push_settings", {});
+    expect(result.isError).toBeUndefined();
+    const structured = result.structuredContent as {
+      cliSetup: {
+        ios: { note: string };
+        android: { note: string };
+      };
+    };
+    for (const note of [
+      structured.cliSetup.ios.note,
+      structured.cliSetup.android.note,
+    ]) {
+      expect(note).toContain("directly to Sequenzy for encrypted storage");
+      expect(note).not.toContain("stays on your machine");
+    }
+  });
+
+  it("binds cliSetup commands using runtime company precedence and blocks shell injection", async () => {
+    const apiPayload = { success: true, push: {}, message: "ok" };
+
+    type CliSetupResult = {
+      cliSetup: {
+        ios: { command: string; stdinCommand: string; note: string };
+        android: { command: string; stdinCommand: string; note: string };
+        statusCommand: string;
+        usageNote: string;
+      };
+    };
+
+    const getCliSetup = async (args: Record<string, unknown>) => {
+      mockApiRequest.mockResolvedValueOnce(apiPayload);
+      const result = await handleToolCall("get_push_settings", args);
+      expect(result.isError).toBeUndefined();
+      return (result.structuredContent as CliSetupResult).cliSetup;
+    };
+
+    // 1. Selected company binds every write and status command when companyId is omitted.
+    mockSelectedCompanyId.mockReturnValue("cmp_selected_1");
+    const fromSelected = await getCliSetup({});
+    expect(fromSelected.ios.command).toContain("--company cmp_selected_1");
+    expect(fromSelected.ios.stdinCommand).toContain(
+      "--company cmp_selected_1 < AuthKey_KEYID.p8"
+    );
+    expect(fromSelected.android.command).toContain("--company cmp_selected_1");
+    expect(fromSelected.android.stdinCommand).toContain(
+      "--company cmp_selected_1 < ./firebase-key.json"
+    );
+    expect(fromSelected.statusCommand).toBe(
+      "npx -y @sequenzy/cli@latest push settings --company cmp_selected_1 --json"
+    );
+
+    // 2. Explicit companyId overrides selected company (matching runtime.ts precedence).
+    const explicitOverrides = await getCliSetup({
+      companyId: "cmp_explicit_2",
+    });
+    for (const cmd of [
+      explicitOverrides.ios.command,
+      explicitOverrides.ios.stdinCommand,
+      explicitOverrides.android.command,
+      explicitOverrides.android.stdinCommand,
+      explicitOverrides.statusCommand,
+    ]) {
+      expect(cmd).toContain("--company cmp_explicit_2");
+      expect(cmd).not.toContain("cmp_selected_1");
+    }
+
+    // 3. Empty explicit companyId matches runtime.ts (`"" ?? selected === ""` -> no x-company-id header).
+    const emptyExplicit = await getCliSetup({ companyId: "" });
+    for (const cmd of [
+      emptyExplicit.ios.command,
+      emptyExplicit.ios.stdinCommand,
+      emptyExplicit.android.command,
+      emptyExplicit.android.stdinCommand,
+      emptyExplicit.statusCommand,
+    ]) {
+      expect(cmd).not.toContain("--company");
+      expect(cmd).not.toContain("cmp_selected_1");
+    }
+
+    // 4. Unbound when neither explicit nor selected company is set.
+    mockSelectedCompanyId.mockReturnValue(null);
+    const unbound = await getCliSetup({});
+    expect(unbound.statusCommand).toBe(
+      "npx -y @sequenzy/cli@latest push settings --json"
+    );
+    expect(unbound.ios.command).not.toContain("--company");
+    expect(unbound.android.command).not.toContain("--company");
+
+    // 5. Authoritative API companyId overrides a mismatched companyId arg (e.g.
+    //    company-scoped key for A called with companyId: B) and binds default-workspace calls.
+    mockSelectedCompanyId.mockReturnValue("cmp_selected_1");
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      companyId: "cmp_auth_a",
+      push: {},
+      message: "ok",
+    });
+    const fromAuthOverride = (
+      (await handleToolCall("get_push_settings", { companyId: "cmp_other_b" }))
+        .structuredContent as CliSetupResult
+    ).cliSetup;
+    for (const cmd of [
+      fromAuthOverride.ios.command,
+      fromAuthOverride.ios.stdinCommand,
+      fromAuthOverride.android.command,
+      fromAuthOverride.android.stdinCommand,
+      fromAuthOverride.statusCommand,
+    ]) {
+      expect(cmd).toContain("--company cmp_auth_a");
+      expect(cmd).not.toContain("cmp_other_b");
+      expect(cmd).not.toContain("cmp_selected_1");
+    }
+
+    mockSelectedCompanyId.mockReturnValue(null);
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      companyId: "cmp_default_a",
+      push: {},
+      message: "ok",
+    });
+    const fromDefaultAuth = (
+      (await handleToolCall("get_push_settings", {}))
+        .structuredContent as CliSetupResult
+    ).cliSetup;
+    expect(fromDefaultAuth.statusCommand).toBe(
+      "npx -y @sequenzy/cli@latest push settings --company cmp_default_a --json"
+    );
+    expect(fromDefaultAuth.ios.stdinCommand).toContain(
+      "--company cmp_default_a < AuthKey_KEYID.p8"
+    );
+
+    // 6. Shell-injection payloads in explicit, selected, or API-returned companyId are never interpolated.
+    for (const unsafeId of [
+      "c1; rm -rf /",
+      "$(whoami)",
+      "`id`",
+      "c1' && echo pwn",
+      "-c evil",
+      "c1\nid",
+    ]) {
+      mockSelectedCompanyId.mockReturnValue(null);
+      const fromUnsafeExplicit = await getCliSetup({ companyId: unsafeId });
+      mockSelectedCompanyId.mockReturnValue(unsafeId);
+      const fromUnsafeSelected = await getCliSetup({});
+      mockSelectedCompanyId.mockReturnValue(null);
+      mockApiRequest.mockResolvedValueOnce({
+        success: true,
+        companyId: unsafeId,
+        push: {},
+        message: "ok",
+      });
+      const fromUnsafeResponse = (
+        (await handleToolCall("get_push_settings", {}))
+          .structuredContent as CliSetupResult
+      ).cliSetup;
+      for (const setup of [
+        fromUnsafeExplicit,
+        fromUnsafeSelected,
+        fromUnsafeResponse,
+      ]) {
+        const serialized = JSON.stringify(setup);
+        expect(serialized).not.toContain(unsafeId);
+        expect(setup.ios.command).not.toContain("--company");
+        expect(setup.ios.stdinCommand).not.toContain("--company");
+        expect(setup.android.command).not.toContain("--company");
+        expect(setup.android.stdinCommand).not.toContain("--company");
+        expect(setup.statusCommand).toBe(
+          "npx -y @sequenzy/cli@latest push settings --json"
+        );
+      }
+    }
   });
 
   it("passes language versions on push campaigns and sequence steps", async () => {

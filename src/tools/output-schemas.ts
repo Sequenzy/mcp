@@ -4242,8 +4242,14 @@ export const outputPropertiesByToolName: Record<
     ),
   },
   get_push_settings: {
+    companyId: stringOutputProperty(
+      "Workspace ID these push settings belong to."
+    ),
     push: objectOutputProperty(
       "Push readiness: web (enabled, vapidPublicKey), ios (configured, keyId, teamId, bundleId, environment, lastError), android (configured, projectId, clientEmail, lastError), defaultIconUrl, brandIconUrl (company logo used when defaultIconUrl is null), devices (active counts per platform, identifiedActive, totalActive, permissions: iOS/Android devices by reported notification permission (granted, provisional, ephemeral, denied, notDetermined, unknown) and optInRate 0-1 or null))."
+    ),
+    cliSetup: objectOutputProperty(
+      "Browserless CLI commands for configuring APNs and Firebase push credentials locally without pasting private keys into chat, including file and stdin variants, status check command, and required scope/role."
     ),
   },
   update_web_push_settings: {

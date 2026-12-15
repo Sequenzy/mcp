@@ -3,6 +3,7 @@ import type { Tool } from "../mcp-types.js";
 import { getClaudeTools } from "./claude-profile.js";
 import { getMuseTools } from "./muse-profile.js";
 import { getOpenAiTools } from "./openai-profile.js";
+import { stripLocalFileUploadParams } from "./remote-file-uploads.js";
 import {
   collapseRepeatedSchemas,
   collapseRepeatedSchemasAcrossTools,
@@ -15,13 +16,19 @@ import {
 
 export type SequenzyMcpProfile = "standard" | "openai" | "muse" | "claude";
 
+export interface ProfileToolOptions {
+  /**
+   * Hosted remote HTTP MCP connections cannot read local filesystem paths.
+   * When true on the `standard` profile, local-only file-path parameters are
+   * omitted from the advertised tool schemas.
+   */
+  remoteOnly?: boolean | undefined;
+}
+
 // Remote MCP builds a server per request and handleToolCall looks up the
 // profiled tool on every call; caching by input array avoids re-running the
 // regex and schema-collapse passes across ~450 tools on every request.
-const profileToolsCache = new WeakMap<
-  readonly Tool[],
-  Map<SequenzyMcpProfile, Tool[]>
->();
+const profileToolsCache = new WeakMap<readonly Tool[], Map<string, Tool[]>>();
 
 const visibleStandardToolsCache = new WeakMap<
   readonly Tool[],
@@ -30,8 +37,12 @@ const visibleStandardToolsCache = new WeakMap<
 
 const MAX_VISIBLE_TOOLSET_CACHE_ENTRIES = 64;
 
-function collapseStandardToolList(tools: readonly Tool[]): Tool[] {
-  const intraCollapsed = tools.map((tool) => ({
+function collapseStandardToolList(
+  tools: readonly Tool[],
+  remoteOnly = false
+): Tool[] {
+  const normalized = remoteOnly ? tools.map(stripLocalFileUploadParams) : tools;
+  const intraCollapsed = normalized.map((tool) => ({
     ...tool,
     inputSchema: collapseRepeatedSchemas(
       tool.inputSchema
@@ -44,10 +55,11 @@ function collapseStandardToolList(tools: readonly Tool[]): Tool[] {
 
 function buildToolsForProfile(
   tools: readonly Tool[],
-  profile: SequenzyMcpProfile
+  profile: SequenzyMcpProfile,
+  remoteOnly = false
 ): Tool[] {
   if (profile === "standard") {
-    return collapseStandardToolList(tools);
+    return collapseStandardToolList(tools, remoteOnly);
   }
 
   if (profile === "muse") {
@@ -66,9 +78,10 @@ const toolsByNameCache = new WeakMap<readonly Tool[], Map<string, Tool>>();
 export function getProfileToolByName(
   tools: readonly Tool[],
   profile: SequenzyMcpProfile,
-  name: string
+  name: string,
+  options: ProfileToolOptions = {}
 ): Tool | undefined {
-  const profileTools = getToolsForProfile(tools, profile);
+  const profileTools = getToolsForProfile(tools, profile, options);
   let byName = toolsByNameCache.get(profileTools);
   if (!byName) {
     byName = new Map();
@@ -91,18 +104,21 @@ export function getProfileToolByName(
  */
 export function getToolsForProfile(
   tools: readonly Tool[],
-  profile: SequenzyMcpProfile
+  profile: SequenzyMcpProfile,
+  options: ProfileToolOptions = {}
 ): Tool[] {
+  const remoteOnly = profile === "standard" && options.remoteOnly === true;
+  const cacheKey = remoteOnly ? `${profile}:remote` : profile;
   let byProfile = profileToolsCache.get(tools);
   if (!byProfile) {
     byProfile = new Map();
     profileToolsCache.set(tools, byProfile);
   }
-  const cached = byProfile.get(profile);
+  const cached = byProfile.get(cacheKey);
   if (cached) return cached;
 
-  const built = buildToolsForProfile(tools, profile);
-  byProfile.set(profile, built);
+  const built = buildToolsForProfile(tools, profile, remoteOnly);
+  byProfile.set(cacheKey, built);
   return built;
 }
 
@@ -115,18 +131,19 @@ export function getToolsForProfile(
 export function getVisibleToolsForProfile(
   tools: readonly Tool[],
   profile: SequenzyMcpProfile,
-  options: ToolsetVisibilityOptions = {}
+  options: ToolsetVisibilityOptions & ProfileToolOptions = {}
 ): Tool[] {
   if (profile !== "standard") {
-    return getToolsForProfile(tools, profile);
+    return getToolsForProfile(tools, profile, options);
   }
 
+  const remoteOnly = options.remoteOnly === true;
   const visibility = resolveToolsetVisibility(options);
   if (visibility.showAll) {
-    return getToolsForProfile(tools, "standard");
+    return getToolsForProfile(tools, "standard", { remoteOnly });
   }
 
-  const cacheKey = [...visibility.enabled].sort().join(",");
+  const cacheKey = `${remoteOnly ? "remote:" : ""}${[...visibility.enabled].sort().join(",")}`;
   let byKey = visibleStandardToolsCache.get(tools);
   if (!byKey) {
     byKey = new Map();
@@ -141,7 +158,7 @@ export function getVisibleToolsForProfile(
   });
   // Run cross-tool collapse over the visible subset so no visible tool points
   // at a schema inside a hidden niche tool.
-  const built = collapseStandardToolList(filtered);
+  const built = collapseStandardToolList(filtered, remoteOnly);
   if (byKey.size >= MAX_VISIBLE_TOOLSET_CACHE_ENTRIES) {
     const oldestKey = byKey.keys().next().value;
     if (oldestKey !== undefined) {
