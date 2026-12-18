@@ -4,6 +4,225 @@ import {
   collectSegmentFilterValidationErrors,
 } from "./segment-validation.js";
 
+const MAX_REPLY_TO_ADDRESSES = 5;
+const MAX_REPLY_TO_HEADER_LENGTH = 255;
+const HEADER_EMAIL_PATTERN = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
+const INVALID_REPLY_TO_MESSAGE =
+  "Reply-To must be an email address or a comma-separated list of addresses";
+
+function hasControlCharacters(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const codePoint = value.charCodeAt(index);
+    if (codePoint <= 31 || codePoint === 127) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isValidBareHeaderEmail(value: string): boolean {
+  if (hasControlCharacters(value)) return false;
+  const trimmed = value.trim();
+  return (
+    trimmed.length > 0 &&
+    trimmed.length <= 255 &&
+    HEADER_EMAIL_PATTERN.test(trimmed)
+  );
+}
+
+function findClosingDoubleQuote(value: string, openIndex: number): number {
+  for (let index = openIndex + 1; index < value.length; index += 1) {
+    const ch = value[index];
+    if (ch === "\\") {
+      index += 1;
+      if (index >= value.length) return -1;
+      continue;
+    }
+    if (ch === '"') return index;
+  }
+  return -1;
+}
+
+function findClosingAngleBracket(value: string, openIndex: number): number {
+  for (let index = openIndex + 1; index < value.length; index += 1) {
+    const ch = value[index];
+    if (ch === ">") return index;
+    if (ch === "<" || ch === '"' || ch === ",") return -1;
+  }
+  return -1;
+}
+
+function validateDisplayNameDelimiters(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const ch = value[index];
+    if (ch === '"') {
+      const closing = findClosingDoubleQuote(value, index);
+      if (closing === -1) return false;
+      index = closing;
+      continue;
+    }
+    if (ch === "<" || ch === ">") return false;
+  }
+  return true;
+}
+
+function decodeSegmentDisplayName(rawName: string): string {
+  const isDoubleQuoted =
+    rawName.length >= 2 &&
+    rawName.startsWith('"') &&
+    findClosingDoubleQuote(rawName, 0) === rawName.length - 1;
+  if (isDoubleQuoted) {
+    return rawName.slice(1, -1).replace(/\\([\\"])/g, "$1");
+  }
+  if (rawName.length >= 2 && rawName.startsWith("'") && rawName.endsWith("'")) {
+    return rawName.slice(1, -1);
+  }
+  return rawName;
+}
+
+function formatNamedMailboxLength(
+  rawName: string,
+  email: string
+): number | null {
+  if (!HEADER_EMAIL_PATTERN.test(email)) return null;
+  if (!rawName) return email.length;
+  if (!validateDisplayNameDelimiters(rawName)) return null;
+  const normalizedName = decodeSegmentDisplayName(rawName)
+    .trim()
+    .replace(/\s+/g, " ");
+  if (!normalizedName) return email.length;
+  const escaped = normalizedName.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  return escaped.length + email.length + 5;
+}
+
+function normalizeMailboxSegmentLength(segment: string): number | null {
+  const trimmed = segment.trim();
+  if (!trimmed || hasControlCharacters(trimmed)) return null;
+  const namedMatch = trimmed.match(/^(.*?)\s*<([^<>]+)>$/);
+  if (!namedMatch) {
+    return HEADER_EMAIL_PATTERN.test(trimmed) ? trimmed.length : null;
+  }
+  return formatNamedMailboxLength(
+    namedMatch[1]?.trim() ?? "",
+    namedMatch[2]?.trim() ?? ""
+  );
+}
+
+function scanMailboxListToken(
+  value: string,
+  index: number
+): { nextIndex: number; enteredAngle: boolean } | null {
+  const ch = value[index];
+  if (ch === '"') {
+    const closing = findClosingDoubleQuote(value, index);
+    return closing === -1 ? null : { nextIndex: closing, enteredAngle: false };
+  }
+  if (ch === "<") {
+    const closing = findClosingAngleBracket(value, index);
+    return closing === -1 ? null : { nextIndex: closing, enteredAngle: true };
+  }
+  if (ch === ">") return null;
+  return { nextIndex: index, enteredAngle: false };
+}
+
+function splitMailboxListSegments(input: string): string[] | null {
+  if (hasControlCharacters(input)) return null;
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  const segments: string[] = [];
+  let sawAngleInSegment = false;
+  let segmentStart = 0;
+
+  for (let index = 0; index < trimmed.length; index += 1) {
+    const ch = trimmed[index];
+    if (ch === ",") {
+      const segment = trimmed.slice(segmentStart, index).trim();
+      if (!segment) return null;
+      segments.push(segment);
+      segmentStart = index + 1;
+      sawAngleInSegment = false;
+      continue;
+    }
+    if (sawAngleInSegment) {
+      if (!/\s/.test(ch ?? "")) return null;
+      continue;
+    }
+    const token = scanMailboxListToken(trimmed, index);
+    if (!token) return null;
+    index = token.nextIndex;
+    sawAngleInSegment = token.enteredAngle;
+  }
+
+  const tail = trimmed.slice(segmentStart).trim();
+  if (!tail) return null;
+  segments.push(tail);
+  return segments;
+}
+
+function toReplyToStringEntries(value: unknown): string[] | null {
+  if (typeof value === "string") {
+    return [value];
+  }
+  if (
+    Array.isArray(value) &&
+    value.every((entry): entry is string => typeof entry === "string")
+  ) {
+    return value;
+  }
+  return null;
+}
+
+function validateReplyToSegments(entries: string[], callSuffix: string): void {
+  let total = 0;
+  let normalizedLength = 0;
+  for (const entry of entries) {
+    const segments = splitMailboxListSegments(entry);
+    if (!segments) {
+      throw new Error(`${INVALID_REPLY_TO_MESSAGE} ${callSuffix}.`);
+    }
+    for (const segment of segments) {
+      total += 1;
+      if (total > MAX_REPLY_TO_ADDRESSES) {
+        throw new Error(
+          `${INVALID_REPLY_TO_MESSAGE} (at most ${MAX_REPLY_TO_ADDRESSES} addresses) ${callSuffix}.`
+        );
+      }
+      const segmentLength = normalizeMailboxSegmentLength(segment);
+      if (segmentLength === null) {
+        throw new Error(`${INVALID_REPLY_TO_MESSAGE} ${callSuffix}.`);
+      }
+      normalizedLength += (total > 1 ? 2 : 0) + segmentLength;
+      if (normalizedLength > MAX_REPLY_TO_HEADER_LENGTH) {
+        throw new Error(
+          `${INVALID_REPLY_TO_MESSAGE} (at most ${MAX_REPLY_TO_HEADER_LENGTH} characters) ${callSuffix}.`
+        );
+      }
+    }
+  }
+}
+
+function validateReplyToAddressList(
+  value: unknown,
+  options: { toolName: string; callSuffix: string; hasReplyToName: boolean }
+): void {
+  const { callSuffix, hasReplyToName } = options;
+  if (hasReplyToName) {
+    if (typeof value !== "string" || !isValidBareHeaderEmail(value)) {
+      throw new Error(
+        `\`replyTo\` must be a bare email address when \`replyToName\` is set ${callSuffix}. Omit \`replyToName\` if \`replyTo\` already includes a display name.`
+      );
+    }
+    return;
+  }
+
+  const entries = toReplyToStringEntries(value);
+  if (!entries || entries.length === 0) {
+    throw new Error(`${INVALID_REPLY_TO_MESSAGE} ${callSuffix}.`);
+  }
+  validateReplyToSegments(entries, callSuffix);
+}
+
 export function validateHtmlOrBlocksArgs(
   toolName: string,
   args: Record<string, unknown>,
@@ -609,12 +828,17 @@ export function buildUpdateCompanyBody(
 
   for (const key of ["fromEmail", "replyTo"] as const) {
     const value = args[key];
-    if (
-      typeof value === "string" &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
-    ) {
+    if (typeof value === "string" && !isValidBareHeaderEmail(value)) {
       throw new Error(
         `\`${key}\` must be a valid email address when calling \`update_company\`.`
+      );
+    }
+  }
+  for (const key of ["fromName", "replyToName"] as const) {
+    const value = args[key];
+    if (typeof value === "string" && hasControlCharacters(value)) {
+      throw new Error(
+        `\`${key}\` contains control characters when calling \`update_company\`.`
       );
     }
   }
@@ -819,6 +1043,8 @@ function validateSendingIdentityPair(input: {
    * accepted here.
    */
   nameHasStepOverride?: boolean | undefined;
+  /** Set by send_email, which accepts a Reply-To address-list or array. */
+  allowAddressList?: boolean | undefined;
 }): void {
   const { profileKey, emailKey, nameKey, addressLabel } = input.pair;
   const hasProfile = input.args[profileKey] !== undefined;
@@ -860,6 +1086,30 @@ function validateSendingIdentityPair(input: {
       }`
     );
   }
+
+  const rawName = input.args[nameKey];
+  if (typeof rawName === "string" && hasControlCharacters(rawName)) {
+    throw new Error(
+      `\`${nameKey}\` contains control characters ${callSuffix}.`
+    );
+  }
+
+  if (hasEmail && input.pair === REPLY_IDENTITY_PAIR) {
+    if (input.allowAddressList) {
+      validateReplyToAddressList(input.args[emailKey], {
+        toolName: input.toolName,
+        callSuffix,
+        hasReplyToName: hasName,
+      });
+    } else {
+      const rawEmail = input.args[emailKey];
+      if (typeof rawEmail !== "string" || !isValidBareHeaderEmail(rawEmail)) {
+        throw new Error(
+          `\`${emailKey}\` must be a valid email address ${callSuffix}.`
+        );
+      }
+    }
+  }
 }
 
 /**
@@ -878,6 +1128,8 @@ export function validateSendingIdentityArgs(
      * Reply-To name company-wide, so `replyToName` has nowhere to go.
      */
     hasEmailSteps?: boolean;
+    /** Set by send_email, which accepts a Reply-To address-list or array. */
+    allowReplyToList?: boolean;
   }
 ): void {
   const pairs = options?.replyFirst
@@ -890,6 +1142,8 @@ export function validateSendingIdentityArgs(
       pair,
       nameHasStepOverride:
         options?.hasEmailSteps === true && pair === SENDER_IDENTITY_PAIR,
+      allowAddressList:
+        options?.allowReplyToList === true && pair === REPLY_IDENTITY_PAIR,
     });
   }
 }

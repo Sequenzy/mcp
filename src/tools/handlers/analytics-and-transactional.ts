@@ -241,10 +241,23 @@ export async function handleAnalyticsAndTransactionalTools(
         args.emailType === undefined
           ? undefined
           : requiredString("send_email", args, "emailType");
-      const replyTo =
-        args.replyTo === undefined
-          ? undefined
-          : requiredString("send_email", args, "replyTo");
+      let replyTo: string | string[] | undefined;
+      if (args.replyTo !== undefined) {
+        if (typeof args.replyTo === "string") {
+          replyTo = args.replyTo;
+        } else if (
+          Array.isArray(args.replyTo) &&
+          args.replyTo.every(
+            (entry): entry is string => typeof entry === "string"
+          )
+        ) {
+          replyTo = args.replyTo;
+        } else {
+          throw new Error(
+            "`replyTo` must be a string or an array of strings when calling `send_email`."
+          );
+        }
+      }
       const senderProfileId =
         args.senderProfileId === undefined
           ? undefined
@@ -369,7 +382,9 @@ export async function handleAnalyticsAndTransactionalTools(
         );
       }
 
-      validateSendingIdentityArgs("send_email", args);
+      validateSendingIdentityArgs("send_email", args, {
+        allowReplyToList: true,
+      });
 
       assertSendRecipientPolicy({
         emailType,

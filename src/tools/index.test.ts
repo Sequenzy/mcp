@@ -5083,6 +5083,90 @@ describe("transactional email tools", () => {
     expect(mockApiRequest).not.toHaveBeenCalled();
   });
 
+  it("forwards multi-address Reply-To strings and arrays in send_email", async () => {
+    const prodReplyTo =
+      '"Seyyah Mobile" <support@seyyahmobile.com>, partners@roamlinx.com';
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      emailSendId: "send_multi_str",
+    });
+    const strResult = await handleToolCall("send_email", {
+      to: "user@example.com",
+      subject: "Hello",
+      html: "<p>Hi</p>",
+      replyTo: prodReplyTo,
+    });
+    expect(strResult.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "POST",
+      "/api/v1/transactional/send",
+      expect.objectContaining({ replyTo: prodReplyTo }),
+      undefined
+    );
+
+    const arrayReplyTo = [
+      '"Acme, Inc." <support@acme.com>',
+      "partners@roamlinx.com",
+    ];
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      emailSendId: "send_multi_arr",
+    });
+    const arrResult = await handleToolCall("send_email", {
+      to: "user@example.com",
+      subject: "Hello",
+      html: "<p>Hi</p>",
+      replyTo: arrayReplyTo,
+    });
+    expect(arrResult.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "POST",
+      "/api/v1/transactional/send",
+      expect.objectContaining({ replyTo: arrayReplyTo }),
+      undefined
+    );
+  });
+
+  it("rejects malformed, injected, or oversized replyTo in send_email and campaign tools before hitting the API", async () => {
+    for (const badReplyTo of [
+      "   ",
+      "not an email",
+      "support @example.com",
+      "support@example.com\r\nBcc: evil@attacker.com",
+      [],
+      ["support@example.com", "garbage"],
+      Array.from({ length: 6 }, (_, index) => `user${index + 1}@example.com`),
+      Array.from(
+        { length: 5 },
+        (_, index) =>
+          `"Very Long Customer Support Department ${index + 1}" <support-team-${index + 1}@example.com>`
+      ),
+    ]) {
+      const result = await handleToolCall("send_email", {
+        to: "user@example.com",
+        subject: "Hello",
+        html: "<p>Hi</p>",
+        replyTo: badReplyTo,
+      });
+      expect(result.isError).toBe(true);
+      expect(result.content[0]?.text).toContain(
+        "Reply-To must be an email address or a comma-separated list of addresses"
+      );
+    }
+
+    const campaignResult = await handleToolCall("create_campaign", {
+      name: "Campaign",
+      subject: "Hello",
+      html: "<p>Hi</p>",
+      replyTo: "support@example.com\r\nBcc: evil@attacker.com",
+    });
+    expect(campaignResult.isError).toBe(true);
+    expect(campaignResult.content[0]?.text).toContain(
+      "`replyTo` must be a valid email address"
+    );
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
+
   it("maps send_email templateId to the transactional API slug", async () => {
     mockApiRequest.mockResolvedValueOnce({
       success: true,
@@ -10926,6 +11010,8 @@ describe("insert_sequence_step tool", () => {
       "remove_from_list",
       "webhook",
       "ai",
+      "send_notification",
+      "notify",
       "condition",
       "logic_wait_for_event",
       "logic_wait_until",
@@ -13154,6 +13240,32 @@ describe("dashboard URL helpers", () => {
     );
     expect(payload.appUrls.campaign).toBe(payload.campaign.url);
     expect(payload.appUrls.campaignPreview).toBe(payload.campaign.previewUrl);
+    expect(result.content[1]?.text).toContain("send_test_email");
+    expect(result.content[1]?.text).toContain("render_email");
+    expect(result.structuredContent).not.toHaveProperty("nextStep");
+  });
+
+  it("does not append a test-send next-step note when importing an already-sent campaign", async () => {
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      campaign: {
+        id: "camp_sent",
+        name: "Past launch",
+        subject: "Already sent",
+        status: "sent",
+      },
+    });
+
+    const result = await handleToolCall("create_campaign", {
+      companyId: "comp_123",
+      name: "Past launch",
+      subject: "Already sent",
+      status: "sent",
+      sentAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(result.content).toHaveLength(1);
   });
 });
 

@@ -589,10 +589,11 @@ export async function handleTeamInboxWebhookTools(
       if (
         args.optInMode !== undefined &&
         args.optInMode !== "default" &&
-        args.optInMode !== "confirmed"
+        args.optInMode !== "confirmed" &&
+        args.optInMode !== "not_subscribed"
       ) {
         throw new Error(
-          "`optInMode` must be 'default' or 'confirmed' when calling `create_inbound_webhook`."
+          "`optInMode` must be 'default', 'confirmed', or 'not_subscribed' when calling `create_inbound_webhook`."
         );
       }
       result = await apiRequest(
@@ -663,10 +664,11 @@ export async function handleTeamInboxWebhookTools(
       if (
         args.optInMode !== undefined &&
         args.optInMode !== "default" &&
-        args.optInMode !== "confirmed"
+        args.optInMode !== "confirmed" &&
+        args.optInMode !== "not_subscribed"
       ) {
         throw new Error(
-          "`optInMode` must be 'default' or 'confirmed' when calling `update_inbound_webhook`."
+          "`optInMode` must be 'default', 'confirmed', or 'not_subscribed' when calling `update_inbound_webhook`."
         );
       }
       const body: Record<string, unknown> = {

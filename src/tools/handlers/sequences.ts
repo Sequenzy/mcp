@@ -985,10 +985,11 @@ export async function handleSequenceTools(
         isConfigure &&
         args.optInMode !== undefined &&
         args.optInMode !== "default" &&
-        args.optInMode !== "confirmed"
+        args.optInMode !== "confirmed" &&
+        args.optInMode !== "not_subscribed"
       ) {
         throw new Error(
-          "`optInMode` must be 'default' or 'confirmed' when calling `configure_sequence_inbound_webhook`."
+          "`optInMode` must be 'default', 'confirmed', or 'not_subscribed' when calling `configure_sequence_inbound_webhook`."
         );
       }
       const body = isConfigure

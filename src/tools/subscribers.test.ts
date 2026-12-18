@@ -1598,6 +1598,23 @@ describe("subscriber MCP tools", () => {
     });
   });
 
+  it("guides callers who pass subscriberId or id to get_subscriber", async () => {
+    const withSubscriberId = await handleToolCall("get_subscriber", {
+      subscriberId: "sub_123",
+    });
+    const withId = await handleToolCall("get_subscriber", {
+      id: "sub_123",
+    });
+
+    expect(withSubscriberId.isError).toBe(true);
+    expect(withSubscriberId.content[0]?.text).toContain(
+      "`email` or `externalId`"
+    );
+    expect(withId.isError).toBe(true);
+    expect(withId.content[0]?.text).toContain("`email` or `externalId`");
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
+
   it("publishes list_subscriber_attributes as a read-only tool", () => {
     const tool = tools.find(
       (candidate) => candidate.name === "list_subscriber_attributes"

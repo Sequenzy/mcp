@@ -122,6 +122,8 @@ For clients that support Streamable HTTP MCP, use Sequenzy's hosted endpoint ins
 https://api.sequenzy.com/v1/mcp
 ```
 
+In Claude (web, desktop, and mobile), install the [Sequenzy plugin from the Claude Marketplace](https://claude.com/marketplace/plugins/sequenzy) directly, which connects to `https://api.sequenzy.com/v1/mcp` over OAuth.
+
 The [Sequenzy plugin in the ChatGPT plugin directory](https://chatgpt.com/plugins/plugin_asdk_app_6ac14efcdc14819189d4eee6365dd26a) uses
 the reviewed hosted surface, which ChatGPT custom connectors can also add
 directly:
@@ -1875,7 +1877,7 @@ Use `stopCondition: { type: "goal_met", value: "any" }` with `create_sequence` o
 | `update_sequence_goal`                   | Update a persisted sequence conversion goal.                                                                                                                                                                                                            |
 | `delete_sequence_goal`                   | Delete a persisted sequence conversion goal.                                                                                                                                                                                                            |
 | `get_sequence_inbound_webhook`           | Read the inbound URL, setup state, sample, mapping, and `mappingCheck` (whether the mapping finds an email in the last payload) on standard MCP; the OpenAI route removes the credential-bearing URL.                                                                                                                            |
-| `configure_sequence_inbound_webhook`     | Configure the endpoint, field mapping, sample, and `optInMode` (`default` or `confirmed` to skip workspace double opt-in for brand-new contacts), and return `mappingCheck`; the OpenAI route removes the credential-bearing URL from its result. |
+| `configure_sequence_inbound_webhook`     | Configure the endpoint, field mapping, sample, and `optInMode` (`default`, `confirmed` to skip workspace double opt-in, or `not_subscribed` to add new contacts without subscribing them), and return `mappingCheck`; the OpenAI route removes the credential-bearing URL from its result. |
 | `rotate_sequence_inbound_webhook_secret` | Rotate an inbound sequence endpoint's secret and return its replacement URL on standard MCP; omitted from the OpenAI-reviewed route.                                                                                                                    |
 | `pause_sequence_enrollments`             | Stop new enrollments for an active sequence while current recipients continue.                                                                                                                                                                          |
 | `resume_sequence_enrollments`            | Reopen new enrollments for an active sequence without changing current recipients.                                                                                                                                                                      |
@@ -2190,7 +2192,9 @@ For transactional sends, `to`, `cc`, and `bcc` each accept one address or an
 array of up to 50. The API sends one email with a shared recipient list and
 removes cross-field duplicates in `to`, then `cc`, then `bcc` priority order.
 Marketing sends still require exactly one accepted `to` address and do not
-support additional recipients.
+support additional recipients. `replyTo` accepts a single address, a
+comma-separated address list (commas inside quoted display names are preserved),
+or an array of up to 5 addresses (255 characters total); pair a single bare address with `replyToName`.
 Add `trackAs` (for example `weekly-report`) to a direct `subject`/`html`
 `send_email` call to count every send with that value under one code-managed
 transactional email. The first send creates it; `list_transactional_emails`
@@ -2367,7 +2371,7 @@ that reuses the key, so it is not an exact historical drill-down.
 | `list_webhook_deliveries`         | List recent delivery attempts for a webhook.                                                                                 |
 | `replay_webhook_delivery`         | Replay a webhook delivery.                                                                                                   |
 | `list_inbound_webhooks`           | List workspace inbound webhooks with status, enabled state, masked secret prefix, and attached sequence summary.             |
-| `create_inbound_webhook`          | Create a standalone workspace inbound webhook URL (optionally from an app preset like `cal-com` / `booking_created` or with `optInMode: "confirmed"` to skip workspace double opt-in for brand-new contacts). |
+| `create_inbound_webhook`          | Create a standalone workspace inbound webhook URL (optionally from an app preset like `cal-com` / `booking_created` or with `optInMode`: `"default"`, `"confirmed"`, or `"not_subscribed"`). |
 | `get_inbound_webhook`             | Read one workspace inbound webhook, including its ingest URL, field mapping, sample payload, and mappingCheck.               |
 | `update_inbound_webhook`          | Update an inbound webhook's name, standalone base eventName, `isEnabled` pause/resume state, `optInMode`, field mapping, or sample. |
 | `rotate_inbound_webhook_secret`   | Rotate an inbound webhook's secret URL; the previous URL stops working immediately.                                          |

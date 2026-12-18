@@ -98,9 +98,9 @@ export const inboundWebhookToolDefinitions: Tool[] = [
         },
         optInMode: {
           type: "string",
-          enum: ["default", "confirmed"],
+          enum: ["default", "confirmed", "not_subscribed"],
           description:
-            "Double opt-in behavior for brand-new contacts created by this webhook. Use 'confirmed' to create brand-new contacts as active immediately even when workspace double opt-in is enabled (never reactivates existing unsubscribed/bounced contacts or suppressed addresses). Defaults to 'default'.",
+            "Opt-in behavior for brand-new contacts created by this webhook. 'default' follows workspace double opt-in; 'confirmed' subscribes brand-new contacts immediately without double opt-in (never reactivating existing unsubscribed/bounced contacts); 'not_subscribed' creates brand-new contacts as not_subscribed without sending double opt-in emails, joining default lists, or triggering contact_added automations. Defaults to 'default'.",
         },
       },
       required: ["name"],
@@ -160,9 +160,9 @@ export const inboundWebhookToolDefinitions: Tool[] = [
         },
         optInMode: {
           type: "string",
-          enum: ["default", "confirmed"],
+          enum: ["default", "confirmed", "not_subscribed"],
           description:
-            "Double opt-in behavior for brand-new contacts created by this webhook. Use 'confirmed' to skip workspace double opt-in for trusted purchase/sync webhooks, or 'default' to follow workspace double opt-in.",
+            "Opt-in behavior for brand-new contacts created by this webhook. Use 'default' to follow workspace double opt-in, 'confirmed' to skip double opt-in for trusted purchase/signup webhooks, or 'not_subscribed' to record contacts without subscribing them or sending confirmation emails.",
         },
         fieldMapping: fieldMappingSchema,
         samplePayload: {

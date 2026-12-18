@@ -297,9 +297,11 @@ export const transactionalToolDefinitions: Tool[] = [
             "Delivery policy: `transactional` (default) or `marketing`. Marketing mode supports exactly one `to` recipient, rejects `cc` and `bcc`, and automatically applies subscriber suppression, the standard unsubscribe footer, and RFC 8058 headers. Both modes use the Send API and require the `transactional:send` scope; a personal key held by a `marketer` cannot use this tool in either mode (see `roleRestrictedScopes` on get_account) and should send through campaigns or sequences instead.",
         },
         replyTo: {
-          type: "string",
+          type: ["string", "array"],
+          items: { type: "string" },
+          maxItems: 5,
           description:
-            "Optional Reply-To address, formatted as `email@example.com` or `Name <email@example.com>`. Pair a bare address with `replyToName` instead of embedding the name. Mutually exclusive with `replyProfileId`. When omitted, the saved template or company default is used.",
+            'Optional Reply-To address, comma-separated list, or array of up to 5 addresses (255 characters total) formatted as `email@example.com` or `"Name" <email@example.com>`. Pair a single bare address with `replyToName` instead of embedding the name. Mutually exclusive with `replyProfileId`. When omitted, the saved template or company default is used.',
         },
         replyToName: {
           type: "string",

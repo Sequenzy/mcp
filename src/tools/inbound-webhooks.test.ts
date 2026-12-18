@@ -176,6 +176,19 @@ describe("inbound webhook MCP tools", () => {
     );
 
     mockApiRequest.mockClear();
+    await handleToolCall("update_inbound_webhook", {
+      companyId: "comp_1",
+      webhookId: "iwh_1",
+      optInMode: "not_subscribed",
+    });
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "PATCH",
+      "/api/v1/inbound-webhooks/iwh_1",
+      { optInMode: "not_subscribed" },
+      "comp_1"
+    );
+
+    mockApiRequest.mockClear();
     const bad = (await handleToolCall("update_inbound_webhook", {
       webhookId: "iwh_1",
       optInMode: "double_opt_in",

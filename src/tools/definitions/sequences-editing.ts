@@ -997,6 +997,8 @@ export const sequenceEditingToolDefinitions: Tool[] = [
             "remove_from_list",
             "webhook",
             "ai",
+            "send_notification",
+            "notify",
             "condition",
             "logic_wait_for_event",
             "logic_wait_until",
@@ -1021,7 +1023,18 @@ export const sequenceEditingToolDefinitions: Tool[] = [
         subject: {
           type: "string",
           description:
-            "Email subject for the new step. Required for email steps; not used for SMS steps.",
+            "Email or notification subject for the new step. Required for email and send_notification steps; not used for SMS steps.",
+        },
+        notifyAdmins: {
+          type: "boolean",
+          description:
+            "send_notification only: notify workspace owner and admins (defaults to true).",
+        },
+        recipients: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "send_notification only: up to 10 explicit workspace member or same-domain teammate email addresses.",
         },
         previewText: {
           type: "string",
@@ -1182,7 +1195,7 @@ export const sequenceEditingToolDefinitions: Tool[] = [
         body: {
           type: "string",
           description:
-            'push: the notification message (up to 500 characters; merge tags allowed). webhook: optional JSON body template for POST/PUT/PATCH. Must be valid JSON as written, with merge tags inside quoted string values ({"email": "{{email}}"}); a tag in a bare value position is rejected. Tags are resolved at execution time; when omitted, the default payload with subscriber and sequence context is sent.',
+            'push: the notification message (up to 500 characters; merge tags allowed). send_notification: the plain-text message emailed to your team (required; merge tags allowed). webhook: optional JSON body template for POST/PUT/PATCH. Must be valid JSON as written, with merge tags inside quoted string values ({"email": "{{email}}"}); a tag in a bare value position is rejected. Tags are resolved at execution time; when omitted, the default payload with subscriber and sequence context is sent.',
         },
         resultKey: {
           type: "string",

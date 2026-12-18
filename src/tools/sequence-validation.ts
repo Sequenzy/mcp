@@ -393,6 +393,8 @@ export function buildInsertSequenceStepBody(
     "remove_from_list",
     "webhook",
     "ai",
+    "send_notification",
+    "notify",
     "logic_wait_for_event",
     "logic_wait_until",
     "logic_branch",
@@ -658,7 +660,9 @@ export function buildInsertSequenceStepBody(
     stepType === "add_to_list" ||
     stepType === "remove_from_list" ||
     stepType === "webhook" ||
-    stepType === "ai"
+    stepType === "ai" ||
+    stepType === "send_notification" ||
+    stepType === "notify"
   ) {
     let step: Record<string, unknown>;
     if (stepType === "delay") {
@@ -715,6 +719,23 @@ export function buildInsertSequenceStepBody(
         type: "update_subscriber",
         nodeType: "action_update_attributes",
         config: args.config,
+      };
+    } else if (stepType === "send_notification" || stepType === "notify") {
+      const subject = requiredString("insert_sequence_step", args, "subject");
+      const body = requiredString("insert_sequence_step", args, "body");
+      step = {
+        type: "send_notification",
+        nodeType: "action_notify",
+        subject,
+        body,
+        ...(typeof args.notifyAdmins === "boolean"
+          ? { notifyAdmins: args.notifyAdmins }
+          : {}),
+        ...(Array.isArray(args.recipients)
+          ? { recipients: args.recipients }
+          : {}),
+        ...(typeof args.label === "string" ? { label: args.label } : {}),
+        ...(typeof args.name === "string" ? { name: args.name } : {}),
       };
     } else if (stepType === "webhook") {
       const method = optionalString(args, "method") ?? "POST";

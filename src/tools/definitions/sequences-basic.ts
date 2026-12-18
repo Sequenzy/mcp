@@ -768,7 +768,7 @@ export const sequenceBasicToolDefinitions: Tool[] = [
         steps: {
           type: "array",
           description:
-            "Explicit sequence steps. Omit type for email steps, use type: 'sms' for SMS, type: 'push' for a push notification, type: 'in_app' for an in-app message or content card the customer's app fetches, type: 'create_discount' for a dynamic discount, or type: 'update_subscriber' with nodeType: 'action_update_attributes' and config to copy trigger-event values such as {{event.plan}} into subscriber data.",
+            "Explicit sequence steps. Omit type for email steps, use type: 'sms' for SMS, type: 'push' for a push notification, type: 'in_app' for an in-app message or content card the customer's app fetches, type: 'send_notification' to email workspace admins or same-domain teammates, type: 'create_discount' for a dynamic discount, or type: 'update_subscriber' with nodeType: 'action_update_attributes' and config to copy trigger-event values such as {{event.plan}} into subscriber data.",
           items: {
             type: "object",
             properties: {
@@ -779,12 +779,14 @@ export const sequenceBasicToolDefinitions: Tool[] = [
                   "sms",
                   "push",
                   "in_app",
+                  "send_notification",
+                  "notify",
                   "create_discount",
                   "discount",
                   "update_subscriber",
                 ],
                 description:
-                  "Step type. Omit or use 'email' for email content. Use 'sms' to send a text message, 'create_discount' to generate a code, or 'update_subscriber' to copy trigger data into the subscriber.",
+                  "Step type. Omit or use 'email' for email content. Use 'sms' to send a text message, 'send_notification' to email your team, 'create_discount' to generate a code, or 'update_subscriber' to copy trigger data into the subscriber.",
               },
               nodeType: {
                 type: "string",
@@ -793,6 +795,7 @@ export const sequenceBasicToolDefinitions: Tool[] = [
                   "action_sms",
                   "action_push",
                   "action_in_app",
+                  "action_notify",
                   "action_create_discount",
                   "action_update_attributes",
                 ],
@@ -800,9 +803,21 @@ export const sequenceBasicToolDefinitions: Tool[] = [
                   "Internal step type. Use action_update_attributes with config for Update Subscriber steps.",
               },
               config: subscriberUpdateConfigSchema,
+              notifyAdmins: {
+                type: "boolean",
+                description:
+                  "For send_notification steps: notify workspace owner and admins (defaults to true).",
+              },
+              recipients: {
+                type: "array",
+                items: { type: "string" },
+                description:
+                  "For send_notification steps: up to 10 explicit workspace member or same-domain teammate email addresses.",
+              },
               subject: {
                 type: "string",
-                description: "Email subject. Required for email steps.",
+                description:
+                  "Email or notification subject. Required for email and send_notification steps.",
               },
               previewText: {
                 type: "string",

@@ -775,6 +775,8 @@ export const sequencePathStepSchema = {
         "condition",
         "webhook",
         "ai",
+        "send_notification",
+        "notify",
       ],
       description:
         "Sequence path step type. Omit for email steps; use delay for fixed/date waits or update_subscriber for action_update_attributes. For an event gate, use nodeType:'logic_wait_for_event' with an explicit config object. A path is one linear chain, so it cannot contain a nested 'logic_branch' step: end the path with the step the nested branch should follow, then insert that branch with its own insert_sequence_step call using an afterNodeId from addedBranchPathNodeIds.",
@@ -798,6 +800,7 @@ export const sequencePathStepSchema = {
         "logic_condition",
         "action_webhook",
         "action_ai",
+        "action_notify",
       ],
       description:
         "Advanced sequence path node type. Prefer type unless creating a non-email action. Tag, list, subscriber-update, wait, condition, webhook, and AI node types carry their fields in config, for example nodeType:'action_add_tag' with config:{ tagName:'newsletter-confirmed' }. SMS steps still use the step-level text/imageUrls/ineligibleAction, discount steps the step-level discount fields, and delays the step-level delay/delayMs/waitUntil.",
@@ -805,7 +808,19 @@ export const sequencePathStepSchema = {
     config: sequencePathStepConfigSchema,
     subject: {
       type: "string",
-      description: "Email subject. Required for email steps.",
+      description:
+        "Email or notification subject. Required for email and send_notification steps.",
+    },
+    notifyAdmins: {
+      type: "boolean",
+      description:
+        "For send_notification steps: notify workspace owner and admins (defaults to true).",
+    },
+    recipients: {
+      type: "array",
+      items: { type: "string" },
+      description:
+        "For send_notification steps: up to 10 explicit workspace member or same-domain teammate email addresses.",
     },
     previewText: {
       type: "string",

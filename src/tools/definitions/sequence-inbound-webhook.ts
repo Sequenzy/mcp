@@ -83,9 +83,9 @@ export const sequenceInboundWebhookToolDefinitions: Tool[] = [
         },
         optInMode: {
           type: "string",
-          enum: ["default", "confirmed"],
+          enum: ["default", "confirmed", "not_subscribed"],
           description:
-            "Double opt-in behavior for brand-new contacts created by this webhook. Use 'confirmed' to skip workspace double opt-in for trusted purchase/sync webhooks (never reactivates existing unsubscribed/bounced contacts or suppressed addresses), or 'default' to follow workspace double opt-in.",
+            "Opt-in behavior for brand-new contacts created by this webhook. Use 'default' to follow workspace double opt-in, 'confirmed' to subscribe brand-new contacts immediately without double opt-in (never reactivating existing unsubscribed/bounced contacts), or 'not_subscribed' to record contacts as not_subscribed without sending confirmation emails or joining default lists.",
         },
       },
       required: ["sequenceId"],

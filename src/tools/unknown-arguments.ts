@@ -40,6 +40,11 @@ const ARGUMENT_HINTS: Record<string, Record<string, string>> = {
     cursor:
       "Omit limit to fetch every page automatically, or set limit to cap the result size.",
   },
+  get_subscriber: {
+    id: "Identify subscribers by `email` or `externalId` (not internal `id`). Call `search_subscribers` first if you need to look up a contact's email address.",
+    subscriberId:
+      "Identify subscribers by `email` or `externalId` (not internal `subscriberId`). Call `search_subscribers` first if you need to look up a contact's email address.",
+  },
   upload_image_asset: {
     filePath:
       'This remote MCP connection cannot read local filesystem paths. Read the file bytes and pass `imageBase64` (raw base64 or a data URL) together with `filename` (including extension, e.g. "hero.png").',

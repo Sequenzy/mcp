@@ -217,6 +217,16 @@ export async function handleToolCall(
       result = projectOpenAiToolResult(handlerName, result);
     }
 
+    const draftNextStepNote =
+      handlerName === "create_campaign" &&
+      typeof result === "object" &&
+      result !== null &&
+      typeof (result as { campaign?: unknown }).campaign === "object" &&
+      (result as { campaign?: { status?: unknown } }).campaign?.status ===
+        "draft"
+        ? "Next step: offer to preview this draft with render_email or send a test email to the user's own address with send_test_email (confirm the recipient first; a ready shared sender works before custom domain setup, and if EMAIL_VERIFICATION_REQUIRED is returned, guide the owner to verify their account email first)."
+        : null;
+
     return {
       structuredContent: toStructuredContent(result),
       content: [
@@ -224,13 +234,21 @@ export async function handleToolCall(
           type: "text",
           text: JSON.stringify(result),
         },
-        // A separate text block, so structuredContent and the JSON above
+        // Separate text blocks so structuredContent and the JSON above
         // keep exactly the fields they always had.
         ...(defaultedCompanyId
           ? [
               {
                 type: "text" as const,
                 text: formatDefaultedCompanyNote(defaultedCompanyId),
+              },
+            ]
+          : []),
+        ...(draftNextStepNote
+          ? [
+              {
+                type: "text" as const,
+                text: draftNextStepNote,
               },
             ]
           : []),
