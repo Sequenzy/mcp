@@ -935,4 +935,6 @@ export const OUTBOUND_WEBHOOK_EVENT_TYPES = [
   "sequence.failed",
   "poll.answered",
   "poll.commented",
+  "domain.verified",
+  "domain.failed",
 ] as const;

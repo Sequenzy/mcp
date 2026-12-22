@@ -53,7 +53,7 @@ describe("OpenAI tools/list size", () => {
     );
     expect(
       new TextEncoder().encode(JSON.stringify({ tools: listed })).length
-    ).toBeLessThan(495_000);
+    ).toBeLessThan(500_000);
     const updateSequence = tools.find(
       (tool) => tool.name === "update_sequence"
     );

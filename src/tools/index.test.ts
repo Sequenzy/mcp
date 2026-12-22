@@ -3132,14 +3132,13 @@ describe("sending domain tools", () => {
     );
     expect(tool?.inputSchema.required).toEqual(["domain"]);
     expect(tool?.description).toContain(
-      "the bounce records described by website.bounceRecords"
+      "publish every entry of website.dnsRecords.records"
     );
-    expect(tool?.description).toContain("never both at the same name");
-    expect(tool?.description).toContain("DMARC when present");
+    expect(tool?.description).toContain("never add a second v=DMARC1 record");
     const websiteOutput = tool?.outputSchema?.properties?.["website"] as
       { description?: string } | undefined;
     expect(websiteOutput?.description).toContain(
-      "bounce records described by bounceRecords"
+      "Publish every entry of dnsRecords.records"
     );
     expect(tool?.annotations).toMatchObject({
       readOnlyHint: false,
@@ -3279,12 +3278,11 @@ describe("sending domain tools", () => {
       (candidate) => candidate.name === "configure_sending_domain"
     );
     expect(tool?.inputSchema.type).toBe("object");
-    expect(tool?.inputSchema.required).toEqual(["domain", "trackingPrefix"]);
-    // Claims a tracking hostname only when the company has none (the sweep
-    // then registers it with the provider); otherwise nothing changes.
+    expect(tool?.inputSchema.required).toEqual(["domain"]);
+    // Replaces the domain's current reply address.
     expect(tool?.annotations).toMatchObject({
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
       openWorldHint: true,
     });
     const website = {
@@ -3317,6 +3315,23 @@ describe("sending domain tools", () => {
       { trackingPrefix: "links" },
       "company_123"
     );
+
+    for (const body of [
+      { replyTo: "support@example.com", replyToName: "Acme" },
+      { replyTo: null },
+    ]) {
+      mockApiRequest.mockResolvedValueOnce({ success: true, website });
+      await handleToolCall("configure_sending_domain", {
+        domain: "mail.example.com",
+        ...body,
+      });
+      expect(mockApiRequest).toHaveBeenLastCalledWith(
+        "PATCH",
+        "/api/v1/websites/mail.example.com",
+        body,
+        undefined
+      );
+    }
   });
 
   it("routes the company tracking domain tools", async () => {
@@ -17065,12 +17080,43 @@ describe("inbox tools", () => {
     expect(names.has("set_sending_domain_inbound_host")).toBe(false);
   });
 
-  it("offers the opt-in email.received webhook event", () => {
+  it("offers the opt-in email.received, domain.verified, and domain.failed webhook events", () => {
     for (const name of ["create_webhook", "update_webhook"]) {
       const events = tools.find((tool) => tool.name === name)?.inputSchema
         .properties?.["events"] as { items?: { enum?: string[] } } | undefined;
       expect(events?.items?.enum).toContain("email.received");
+      expect(events?.items?.enum).toContain("domain.verified");
+      expect(events?.items?.enum).toContain("domain.failed");
     }
+  });
+
+  it("removes a custom sending domain via remove_sending_domain", async () => {
+    const tool = tools.find((entry) => entry.name === "remove_sending_domain");
+    expect(tool?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+    });
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      deleted: true,
+      id: "dom_1",
+      domain: "mail.example.com",
+      defaultSenderProfileId: "sp_1",
+      restoredDomain: null,
+    });
+
+    const result = await handleToolCall("remove_sending_domain", {
+      domain: "mail.example.com",
+      companyId: "comp_1",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "DELETE",
+      "/api/v1/websites/mail.example.com",
+      undefined,
+      "comp_1"
+    );
   });
 
   it("marks a conversation as read", async () => {

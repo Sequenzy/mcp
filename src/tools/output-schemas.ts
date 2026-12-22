@@ -1260,18 +1260,18 @@ export const outputPropertiesByToolName: Record<
   },
   add_website: {
     website: resourceOutputProperty(
-      "Sending domain with its cohort-specific DNS records. Publish the DKIM record (for newer domains, the dnsRecords.platformDnsRecords CNAMEs instead: active and spare DKIM selectors plus a recommended return-path CNAME; only required entries block verification), the bounce records described by bounceRecords (cnameRecord when style is cname, otherwise spf.record and mailFrom.mxRecord, never both) and DMARC only when website.dnsRecords.dmarcStatus is not verified (never add a second v=DMARC1 TXT record if one already exists); trackingRecord is the optional company tracking domain CNAME. tracking {policy, required, hostname, status, ready, error, cnameRecord} reports the company tracking domain (policy is always legacy and required always false; deprecated)."
+      "Sending domain with its cohort-specific DNS records. Publish every entry of dnsRecords.records {purpose, type, name, value, priority?, required, status}; only required entries block verification, and a verified dmarc entry is the policy already published (never add a second v=DMARC1 TXT record). The other dnsRecords fields hold the same records in older shapes. replyTo is the domain's own reply address, or null for the workspace default. tracking {policy, required, hostname, status, ready, error, cnameRecord} reports the company tracking domain (policy is always legacy and required always false; deprecated)."
     ),
   },
   add_sending_domain: {
     website: resourceOutputProperty(
-      "Sending domain with its cohort-specific DNS records. Publish the DKIM record (for newer domains, the dnsRecords.platformDnsRecords CNAMEs instead: active and spare DKIM selectors plus a recommended return-path CNAME; only required entries block verification), the bounce records described by bounceRecords (cnameRecord when style is cname, otherwise spf.record and mailFrom.mxRecord, never both) and DMARC only when website.dnsRecords.dmarcStatus is not verified (never add a second v=DMARC1 TXT record if one already exists); trackingRecord is the optional company tracking domain CNAME. tracking {policy, required, hostname, status, ready, error, cnameRecord} reports the company tracking domain (policy is always legacy and required always false; deprecated)."
+      "Sending domain with its cohort-specific DNS records. Publish every entry of dnsRecords.records {purpose, type, name, value, priority?, required, status}; only required entries block verification, and a verified dmarc entry is the policy already published (never add a second v=DMARC1 TXT record). The other dnsRecords fields hold the same records in older shapes. replyTo is the domain's own reply address, or null for the workspace default. tracking {policy, required, hostname, status, ready, error, cnameRecord} reports the company tracking domain (policy is always legacy and required always false; deprecated)."
     ),
   },
   configure_sending_domain: {
     message: messageOutputProperty,
     website: resourceOutputProperty(
-      "Sending domain with tracking {policy, required, hostname, status, ready, error, cnameRecord} for the company tracking domain. Publish tracking.cnameRecord; links use it once status is verified."
+      "Sending domain with replyTo {replyProfileId, email, name} (null: the workspace default) and tracking {policy, required, hostname, status, ready, error, cnameRecord} for the company tracking domain."
     ),
   },
   get_tracking_domain: {
@@ -1332,6 +1332,17 @@ export const outputPropertiesByToolName: Record<
       "Whether DNS and the selected home transport are both ready for sending."
     ),
     message: stringOutputProperty("Verification result summary."),
+  },
+  remove_sending_domain: {
+    deleted: booleanOutputProperty("True when the sending domain was deleted."),
+    id: stringOutputProperty("ID of the removed sending domain."),
+    domain: stringOutputProperty("Hostname of the removed sending domain."),
+    defaultSenderProfileId: nullableStringOutputProperty(
+      "Company default sender profile ID after removal."
+    ),
+    restoredDomain: nullableStringOutputProperty(
+      "Shared sending domain restored when removing the last custom domain, or null."
+    ),
   },
   upgrade_sending_domain_dns: {
     website: resourceOutputProperty(

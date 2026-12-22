@@ -173,7 +173,7 @@ export const OPENAI_JUSTIFICATIONS_PART_1: Readonly<
     readOnly:
       "Creates a sending domain for the company with its DNS records, a sender profile, a reply profile when none exists, and the company tracking domain on its root when none exists (POST /websites).",
     destructive:
-      "Destructive because the domain is bound to this company permanently: it cannot be moved or removed through the API or this connector afterwards, so a wrong company choice cannot be undone here. The description says to confirm the target company first.",
+      "Destructive because the domain is globally unique and bound to this company until removed (by an owner or admin via remove_sending_domain, the API, CLI, or dashboard), and moving it to another company deletes its senders and requires fresh DNS verification. The description says to confirm the target company first.",
     openWorld:
       "Open-world: it publishes Sequenzy-side DKIM and bounce DNS records in Sequenzy's public Route 53 zone for the domain and queues an automated risk review of the domain; the user then publishes records in their public DNS.",
     effects:
@@ -196,6 +196,16 @@ export const OPENAI_JUSTIFICATIONS_PART_1: Readonly<
     effects:
       "Saves the new status: a failing check can unverify the domain, and a sending-ready domain can become the company's default sender, repointing saved emails that used a built-in sender.",
   },
+  remove_sending_domain: {
+    readOnly:
+      "Deletes a custom sending domain, its sender profiles, and any owned tracking or unverified receiving domain, and cleans up its SES identity (DELETE /websites/:domain).",
+    destructive:
+      "Destructive: removing a sending domain is permanent and stops mail from being sent on that domain; re-adding it later requires publishing a new DKIM record and verifying DNS again. Safeguards refuse to remove the built-in shared domain or any domain whose sender profiles are used by live campaigns, active sequences, or transactional emails.",
+    openWorld:
+      "Open-world: deletes the domain's SES identity and releases any owned Cloudflare tracking hostnames, and reassigns the default sender if it sat on the removed domain.",
+    effects:
+      "Permanently deletes the custom domain, its senders, SES identity, and owned tracking host.",
+  },
   upgrade_sending_domain_dns: {
     readOnly:
       "Starts the domain's upgrade to the per-domain DNS records: it publishes the new records in Sequenzy's zone and stores the CNAMEs to add (POST /websites/:domain/dns-upgrade).",
@@ -206,13 +216,13 @@ export const OPENAI_JUSTIFICATIONS_PART_1: Readonly<
   },
   configure_sending_domain: {
     readOnly:
-      "Writes the company tracking domain as <trackingPrefix>.<domain> when the company has none (PATCH /websites/:domain); when one exists it changes nothing.",
+      "Writes the sending domain's own reply address, and the company tracking domain as <trackingPrefix>.<domain> when the company has none (PATCH /websites/:domain).",
     destructive:
-      "Additive: it claims a tracking hostname only when the company has none and never replaces or removes an existing one; any other call is a deprecated no-op.",
+      "Destructive: it replaces or clears the domain's current reply address, so replies to later emails go somewhere else. The deprecated trackingPrefix never replaces an existing tracking domain.",
     openWorld:
-      "Open-world: the claimed hostname is registered with Cloudflare, the tracking provider, by the background verification sweep, and once verified it appears in tracked links that recipients click.",
+      "Open-world: the reply address appears in emails that outside recipients receive, and a claimed tracking hostname is registered with Cloudflare by the background verification sweep.",
     effects:
-      "When the company has no tracking domain, the background verification sweep registers the new hostname with Cloudflare; once verified, tracked links in new emails use it.",
+      "Changes the Reply-To of later emails sent from the domain; when the company has no tracking domain, trackingPrefix also claims one that the background sweep registers with Cloudflare.",
   },
   list_integrations: {
     readOnly:

@@ -531,6 +531,10 @@ export async function handleAccountTools(
           ...(args.fromLocalPart !== undefined && {
             fromLocalPart: args.fromLocalPart,
           }),
+          ...(args.replyTo !== undefined && { replyTo: args.replyTo }),
+          ...(args.replyToName !== undefined && {
+            replyToName: args.replyToName,
+          }),
         },
         companyId
       );
@@ -542,7 +546,15 @@ export async function handleAccountTools(
       result = await apiRequest(
         "PATCH",
         `/api/v1/websites/${encodeURIComponent(String(args.domain))}`,
-        { trackingPrefix: args.trackingPrefix },
+        {
+          ...(args.trackingPrefix !== undefined && {
+            trackingPrefix: args.trackingPrefix,
+          }),
+          ...(args.replyTo !== undefined && { replyTo: args.replyTo }),
+          ...(args.replyToName !== undefined && {
+            replyToName: args.replyToName,
+          }),
+        },
         companyId
       );
       break;
@@ -626,6 +638,17 @@ export async function handleAccountTools(
       result = await apiRequest(
         "POST",
         `/api/v1/websites/${encodeURIComponent(String(args.domain))}/verify`,
+        undefined,
+        companyId
+      );
+      break;
+    }
+
+    case "remove_sending_domain": {
+      const companyId = args.companyId as string | undefined;
+      result = await apiRequest(
+        "DELETE",
+        `/api/v1/websites/${encodeURIComponent(String(args.domain))}`,
         undefined,
         companyId
       );

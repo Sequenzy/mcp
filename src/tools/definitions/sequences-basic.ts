@@ -381,6 +381,11 @@ export const sequenceBasicToolDefinitions: Tool[] = [
           description:
             "Whether subscribers may cancel their own active enrollment.",
         },
+        showSequenceUnsubscribeLink: {
+          type: "boolean",
+          description:
+            'Include a separate "Unsubscribe from this sequence" link alongside the default unsubscribe link in footers of emails sent by this sequence (default false).',
+        },
         publicName: {
           type: ["string", "null"],
           maxLength: 255,

@@ -1027,7 +1027,7 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
   {
     name: "add_sending_domain",
     description:
-      "Add and configure a sending domain. A domain belongs to exactly one company and cannot be moved or removed through the API, CLI or MCP afterwards, so confirm the target company with the user before adding. Before calling verify_sending_domain, publish the DKIM record from website.dnsRecords (when dnsRecords.platformDnsRecords is present, publish those CNAMEs instead: active and spare DKIM selectors plus a recommended bounces CNAME; only required entries block verification), the bounce records described by website.bounceRecords (its cnameRecord when style is cname, otherwise spf.record and mailFrom.mxRecord; never both at the same name), and DMARC when present. Tracked links use the company tracking domain shared by every sending domain; the first domain creates it under itself (links.<domain>) and returns its CNAME as dnsRecords.trackingRecord. It is optional and never blocks verification or sending: until it verifies, links use the shared Sequenzy domain. Manage it with set_tracking_domain.",
+      "Add and configure a sending domain. A domain belongs to exactly one company, so confirm the target company with the user before adding; use remove_sending_domain to delete a custom domain from its owning company. Before calling verify_sending_domain, publish every entry of website.dnsRecords.records: {purpose, type, name, value, priority?, required, status}; only required entries block verification, and a dmarc entry already verified needs no change (never add a second v=DMARC1 record). Tracked links use the company tracking domain shared by every sending domain; the first domain creates it under itself (links.<domain>) and returns its CNAME as dnsRecords.trackingRecord. It is optional and never blocks verification or sending: until it verifies, links use the shared Sequenzy domain. Manage it with set_tracking_domain.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1064,6 +1064,16 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
           type: "string",
           description:
             "Optional part before the @ of the sender created with the domain, for example nic for nic@mail.example.com. Letters, numbers, dots, dashes, underscores or plus signs. Default: the part before the @ of the company's default sender. Applies only when the domain is created.",
+        },
+        replyTo: {
+          type: "string",
+          description:
+            "Optional reply address for emails sent from this domain. Default: the workspace's. Applies only when the domain is created; change it with configure_sending_domain.",
+        },
+        replyToName: {
+          type: "string",
+          description:
+            "Optional display name of replyTo. Requires replyTo. Applies only when the domain is created.",
         },
       },
       required: ["domain"],
@@ -1110,6 +1120,16 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
           description:
             "Optional part before the @ of the sender created with the domain, for example nic for nic@mail.example.com. Letters, numbers, dots, dashes, underscores or plus signs. Default: the part before the @ of the company's default sender. Applies only when the domain is created.",
         },
+        replyTo: {
+          type: "string",
+          description:
+            "Optional reply address for emails sent from this domain. Default: the workspace's. Applies only when the domain is created; change it with configure_sending_domain.",
+        },
+        replyToName: {
+          type: "string",
+          description:
+            "Optional display name of replyTo. Requires replyTo. Applies only when the domain is created.",
+        },
       },
       required: ["domain"],
     },
@@ -1155,6 +1175,25 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
     },
   },
   {
+    name: "remove_sending_domain",
+    description:
+      "Destructive: permanently remove a custom sending domain, its senders, and owned tracking/SES resources. Refuses shared domains or senders in active use. Confirm first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description: "Company ID (defaults to selected company).",
+        },
+        domain: {
+          type: "string",
+          description: "Custom sending domain to remove.",
+        },
+      },
+      required: ["domain"],
+    },
+  },
+  {
     name: "upgrade_sending_domain_dns",
     description:
       "Recommended, optional one-time upgrade of a verified sending domain to the current per-domain CNAME DNS records, for better deliverability and security, without removing it; it keeps sending on current records and sending is normally not interrupted at the switch. Once started it runs to the switch. Needs website.dnsUpgrade.status available; an older SES-only domain also needs a DMARC record (400 otherwise). Publish the returned dnsUpgrade.records CNAMEs next to the current records, removing nothing, plus dnsUpgrade.trackingRecord when present (a workspace without a tracking domain, or a multi-brand domain whose root has no tracking domain yet, gets links.<domain>; optional, never holds up the switch); the domain switches by itself about an hour after the required ones are public (verify_sending_domain checks now, no skip). Removing dnsUpgrade.oldRecords (listed beforehand as replacedRecords) after deleteOldRecordsAfter (8 days) is optional; each is marked removed once gone from public DNS.",
@@ -1182,7 +1221,7 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
   {
     name: "configure_sending_domain",
     description:
-      "Deprecated: tracking is company-wide; prefer set_tracking_domain. Sets <trackingPrefix>.<domain> as the company tracking domain when the company has none. Repeating the company's current tracking hostname is a no-op; a different one changes nothing and the response message says so (use set_tracking_domain to change it). Publish the returned website.tracking.cnameRecord; sending never waits for it.",
+      "Set the reply address for emails sent from a sending domain (replyTo; null goes back to the workspace default). It is used when an email has no Reply-To of its own. trackingPrefix is deprecated (use set_tracking_domain): it sets <trackingPrefix>.<domain> as the company tracking domain when the company has none and otherwise changes nothing. Provide replyTo or trackingPrefix.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1196,13 +1235,23 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
           description:
             "Configured sending domain (for example, mail.example.com).",
         },
+        replyTo: {
+          type: ["string", "null"],
+          description:
+            "Reply address for emails sent from this domain, or null to use the workspace default.",
+        },
+        replyToName: {
+          type: "string",
+          description:
+            "Optional display name of replyTo. Requires replyTo. An address already saved as a reply profile keeps its saved name.",
+        },
         trackingPrefix: {
           type: "string",
           description:
-            "Tracking subdomain label, for example links. One DNS label of 1 to 63 letters, numbers or hyphens; inbound is reserved.",
+            "Deprecated. Tracking subdomain label, for example links. One DNS label of 1 to 63 letters, numbers or hyphens; inbound is reserved.",
         },
       },
-      required: ["domain", "trackingPrefix"],
+      required: ["domain"],
     },
   },
   {

@@ -652,8 +652,9 @@ sort options.
 | `add_website`                        | Compatibility alias for `add_sending_domain`; omitted from the OpenAI-reviewed route.                                                                                                                                                                                          |
 | `check_website`                      | Read a sending domain's stored SPF, DKIM, MAIL FROM, and aggregate verification details. Named `get_sending_domain` on the OpenAI-reviewed route.                                                                                                                              |
 | `verify_sending_domain`              | Run a fresh sending-domain DNS/provider verification and return current status and diagnostics.                                                                                                                                                                                |
+| `remove_sending_domain`              | Destructive: permanently remove a custom sending domain, its sender profiles, and any owned tracking or unverified receiving domain.                                                                                                                                           |
 | `upgrade_sending_domain_dns`         | Recommended, optional one-time upgrade of a verified domain to the current per-domain CNAMEs, without removing it; returns the CNAMEs to add.                                                                                                                                              |
-| `configure_sending_domain`           | Deprecated: set `<label>.<domain>` as the company tracking domain when none is set; prefer `set_tracking_domain`.                                                                                                                                                              |
+| `configure_sending_domain`           | Set or clear a sending domain's own reply address (`replyTo`). Its `trackingPrefix` is deprecated; prefer `set_tracking_domain`.                                                                                                                                               |
 | `get_tracking_domain`                | Read the company tracking domain, its status, whether links use it now, and its CNAME record.                                                                                                                                                                                  |
 | `set_tracking_domain`                | Set or change the company tracking domain every sending domain uses for tracked links, and return its CNAME.                                                                                                                                                                   |
 | `verify_tracking_domain`             | Check the company tracking domain's CNAME and HTTPS certificate now.                                                                                                                                                                                                           |
@@ -864,11 +865,10 @@ verification or sending: until a domain's tracking domain verifies, its links
 use the shared Sequenzy domain (never another brand's tracker). Use
 `get_tracking_domain`, `set_tracking_domain`, `verify_tracking_domain` and
 `remove_tracking_domain` (with optional `sendingDomain` or `useShared` for
-per-domain overrides) to manage tracking domains; `configure_sending_domain` is
-deprecated. Publish the returned records instead of assuming a fixed provider
-or record count, using `website.bounceRecords` for the bounce subdomain (its
-`cnameRecord`, or `spf.record` and `mailFrom.mxRecord`, never both at the same
-name): unified domains include required DMARC, while
+per-domain overrides) to manage tracking domains, and
+`configure_sending_domain` to give a domain its own reply address. Publish every
+record in `website.dnsRecords.records` instead of assuming a fixed provider or
+record count: unified domains include required DMARC, while
 legacy domains can return Amazon SES MAIL FROM records. If
 verification is attempted before creation, the error points back to
 `add_sending_domain` with the requested domain.
@@ -1898,7 +1898,7 @@ Use `stopCondition: { type: "goal_met", value: "any" }` with `create_sequence` o
 Sequence creation supports:
 
 - Name-only creation for a blank, disabled trigger-to-completion draft matching the dashboard.
-- Dashboard metadata and delivery settings: `description`, `labels`, `userCancellable`, `publicName`, sequence BCC, and From/Reply-To identity.
+- Dashboard metadata and delivery settings: `description`, `labels`, `userCancellable`, `showSequenceUnsubscribeLink`, `publicName`, sequence BCC, and From/Reply-To identity.
 - `activeSubscribersOnly: true` keeps unsubscribed and bounced contacts out of the sequence. By default they still enter so non-marketing steps run, and only their marketing emails are skipped. `update_sequence` accepts the same field.
 - `sendToNotSubscribed` controls whether marketing emails also go to contacts with status `not_subscribed`: people you know about who never opted in to marketing and never unsubscribed, such as shoppers who started a checkout. Omit it to use the default for the trigger: `true` for sequences triggered only by `ecommerce.checkout_started`, `false` for everything else. On `update_sequence`, `null` goes back to that default. Sequence results return the value in effect.
 - `trigger: "contact_added"` with `listId`, several `listIds`, or `listScope`:
@@ -2394,6 +2394,11 @@ The opt-in `email.received` event fires for new mail to your inbox addresses
 and receiving domains (not replies to emails you sent, which are
 `email.replied`). It is not sent for mail the inbound scan flags as spam or a
 virus, and it is not added when `create_webhook` omits `events`.
+
+The opt-in `domain.verified` and `domain.failed` events fire when a custom
+sending domain transitions to send-ready (`ready_to_send: true`) or transitions
+into a failed verification state. Neither is added when `create_webhook` omits
+`events`.
 
 A receiving domain is a domain or subdomain whose mail reaches the inbox:
 every address on it arrives. Once verified, replies prefer the sender's own

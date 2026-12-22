@@ -44,7 +44,7 @@ export const webhookToolDefinitions: Tool[] = [
             enum: [...OUTBOUND_WEBHOOK_EVENT_TYPES],
           },
           description:
-            "Event types to subscribe to. If omitted, a default set is used. email.received (new mail to inbox addresses and receiving domains, not replies to your emails; not sent for spam) is opt-in: list it explicitly.",
+            "Event types to subscribe to (default set if omitted). Opt-in: email.received, domain.verified, domain.failed.",
         },
       },
       required: ["name", "url"],

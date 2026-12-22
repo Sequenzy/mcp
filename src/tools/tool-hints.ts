@@ -314,6 +314,7 @@ export const MUTATING_TOOL_NAMES = new Set([
   "add_sending_domain",
   "add_website",
   "verify_sending_domain",
+  "remove_sending_domain",
   "upgrade_sending_domain_dns",
   "configure_sending_domain",
   "set_tracking_domain",
@@ -715,6 +716,7 @@ export const OPEN_WORLD_TOOL_NAMES = new Set([
   "add_sending_domain",
   "add_website",
   "verify_sending_domain",
+  "remove_sending_domain",
   // Publishes the domain's new records in Sequenzy's DNS zone.
   "upgrade_sending_domain_dns",
   // Register, check or release an HTTPS hostname with the tracking provider.
@@ -846,9 +848,6 @@ export const ADDITIVE_TOOL_NAMES = new Set([
   "preview_sequence_from_example",
   "create_web_tracking_key",
   "create_api_key",
-  // Claims a tracking hostname only when the company has none; otherwise a
-  // deprecated no-op.
-  "configure_sending_domain",
   "add_subscriber_note",
   // Sends a message to the Sequenzy team without altering workspace state.
   "submit_feedback",
@@ -909,6 +908,7 @@ export const DESTRUCTIVE_TOOL_NAMES = new Set([
   "remove_tracking_domain",
   // All mail to the domain stops, including replies to emails already sent.
   "remove_receiving_domain",
+  "remove_sending_domain",
   "revoke_api_key",
   "delete_api_key",
   "delete_sender_profile",
