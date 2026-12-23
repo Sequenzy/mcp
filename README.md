@@ -562,7 +562,7 @@ stored key hash.
 
 ### Verify your account email
 
-On `EMAIL_VERIFICATION_REQUIRED`, call `send_verification_email` if available. If sent, ask the owner to check their inbox. If the tool is unavailable or lacks `account:read`, share the full account-specific verification link from the error and ask the owner to open it with the connected account. Never request the code in chat. Wait for verification before retrying.
+On `EMAIL_VERIFICATION_REQUIRED`, call `send_verification_email` if available. If sent, ask the owner to check their inbox. If the tool is unavailable or lacks `account:read`, share the full account-specific verification link from the error and ask the owner to open it with the connected account. Never request the code in chat. Wait for verification before retrying. The Muse connector emails the link itself when a call is blocked, so follow the error instead of requesting a second link. Before verification, `send_email` with direct content (no `templateId`) and campaign or sequence tests to the owner's own address still work, five in total, one recipient each.
 
 The account-specific URL expires in 30 minutes. If the browser is signed in to another account, Sequenzy asks you to switch before sending a code. Deployments need the same `BETTER_AUTH_SECRET` on the API and frontend to match accounts. If the API cannot sign a link, sign in with the connected account in a private browser window to verify it.
 
@@ -1115,7 +1115,7 @@ origin.
 | `update_tag`                   | Rename a tag or change its color.                           |
 | `merge_tags`                   | Merge one tag into another and delete it.                   |
 | `delete_tag`                   | Delete a tag and remove it from subscribers.                |
-| `list_lists`                   | List subscriber lists.                                      |
+| `list_lists`                   | List subscriber lists with counts (null when unknown).      |
 | `create_list`                  | Create a subscriber list.                                   |
 | `update_list`                  | Rename or describe a subscriber list.                       |
 | `delete_list`                  | Delete a subscriber list.                                   |

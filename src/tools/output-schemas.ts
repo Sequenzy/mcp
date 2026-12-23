@@ -1747,7 +1747,7 @@ export const outputPropertiesByToolName: Record<
   },
   list_lists: {
     lists: arrayOutputProperty(
-      "Subscriber lists. Each entry includes id, name, description, isPrivate, allowMemberUnsubscribe, unsubscribeListOnly, createdAt, subscriberCount (current members of any status), and activeSubscriberCount (current members with status=active). Memberships with unsubscribedAt set are excluded."
+      "Subscriber lists. Each entry includes id, name, description, isPrivate, allowMemberUnsubscribe, unsubscribeListOnly, createdAt, subscriberCount (current members of any status), and activeSubscriberCount (current members with status=active). Memberships with unsubscribedAt set are excluded. countedAt is when the counts were taken; approximate: true marks counts not taken for this request. Counts are null with countUnavailable: true when they are unknown, which does not mean the list is empty."
     ),
   },
   create_list: {

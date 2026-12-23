@@ -21,6 +21,8 @@ export interface McpApiErrorContext {
   description?: string;
   howToFix?: string;
   docsUrl?: string;
+  /** Set once a blocked call has already emailed the owner a verification link. */
+  verificationLink?: { status: "sent" | "recently_sent"; email?: string };
 }
 
 export class McpApiError extends Error {
@@ -267,6 +269,20 @@ function describeMcpError(
   }
 
   if (normalized.code === "EMAIL_VERIFICATION_REQUIRED") {
+    const link = normalized.context?.verificationLink;
+    if (link) {
+      const inbox = link.email ? ` at ${link.email}` : "";
+      return {
+        title: "Email verification required",
+        description:
+          "The Sequenzy account owner must verify their email before this action can proceed.",
+        howToFix:
+          link.status === "sent"
+            ? `A verification link was just emailed to the account owner${inbox}. Ask them to open it and click Verify email, then retry this action once they confirm. The link expires in 30 minutes. Never ask for a code in chat.`
+            : "A verification link was already emailed to the account owner recently. Ask them to check their inbox and spam folder and click Verify email, then retry this action once they confirm. Never ask for a code in chat.",
+        docsUrl: `${DOCS_ROOT}/api-reference/account/send-verification-email`,
+      };
+    }
     // Only carry the account selector into filtered guidance. A bare URL
     // could start verification for an unrelated browser session.
     const verificationUrl = message.match(

@@ -126,7 +126,7 @@ export const tagListSegmentToolDefinitions: Tool[] = [
   {
     name: "list_lists",
     description:
-      "List all subscriber lists. Each list includes subscriberCount (current members of any status) and activeSubscriberCount (current members with status=active). Members who unsubscribed from the list are not counted. Use these fields for list audience size instead of paging search_subscribers.",
+      "List all subscriber lists. Each list includes subscriberCount (current members of any status) and activeSubscriberCount (current members with status=active). Members who unsubscribed from the list are not counted. Use these fields for list audience size instead of paging search_subscribers. When counting is slow or fails, the last known counts are returned with approximate: true and countedAt, or the counts are null with countUnavailable: true: that means unknown, not empty.",
     inputSchema: {
       type: "object",
       properties: {

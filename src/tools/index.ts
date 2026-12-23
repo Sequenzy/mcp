@@ -33,6 +33,7 @@ import {
   type ToolsetVisibilityOptions,
 } from "./toolsets.js";
 import { assertKnownToolArguments } from "./unknown-arguments.js";
+import { emailLinkForBlockedCall } from "./verification-link.js";
 
 export const tools: Tool[] = toolDefinitions
   .map(withToolOutputSchema)
@@ -217,6 +218,11 @@ export async function handleToolCall(
       result = projectOpenAiToolResult(handlerName, result);
     }
 
+    const profileHasRenderEmail = Boolean(
+      getProfileToolByName(tools, profile, "render_email", {
+        remoteOnly: options.remoteOnly,
+      })
+    );
     const draftNextStepNote =
       handlerName === "create_campaign" &&
       typeof result === "object" &&
@@ -224,7 +230,7 @@ export async function handleToolCall(
       typeof (result as { campaign?: unknown }).campaign === "object" &&
       (result as { campaign?: { status?: unknown } }).campaign?.status ===
         "draft"
-        ? "Next step: offer to preview this draft with render_email or send a test email to the user's own address with send_test_email (confirm the recipient first; a ready shared sender works before custom domain setup, and if EMAIL_VERIFICATION_REQUIRED is returned, guide the owner to verify their account email first)."
+        ? `Next step: offer to ${profileHasRenderEmail ? "preview this draft with render_email or " : ""}send a test email to the user's own address with send_test_email (confirm the recipient first; a ready shared sender works before custom domain setup, and if EMAIL_VERIFICATION_REQUIRED is returned, guide the owner to verify their account email first).`
         : null;
 
     return {
@@ -259,6 +265,9 @@ export async function handleToolCall(
     // name it called.
     if (handlerName !== name && error instanceof Error) {
       error.message = error.message.replaceAll(handlerName, name);
+    }
+    if (profile === "muse") {
+      await emailLinkForBlockedCall(error);
     }
     return {
       isError: true,

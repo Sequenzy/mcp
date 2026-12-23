@@ -56,6 +56,103 @@ const { getToolsForProfile } = await import("./profiles.js");
 const { sequenceDelaySchema, sequenceWaitUntilSchema } =
   await import("./descriptions.js");
 
+describe("Muse activation guidance", () => {
+  const blocked = () =>
+    new McpApiError(
+      "Verify your email before retrying.",
+      403,
+      undefined,
+      "EMAIL_VERIFICATION_REQUIRED"
+    );
+  const sendEmail = (profile: "muse" | "claude") =>
+    handleToolCall(
+      "send_email",
+      { to: "customer@example.com", subject: "Hi", html: "<p>Hi</p>" },
+      { profile }
+    );
+  const linkCalls = () =>
+    mockApiRequest.mock.calls.filter(
+      ([, path]) => path === "/api/v1/account/send-verification-email"
+    );
+
+  beforeEach(() => {
+    mockApiRequest.mockReset();
+  });
+
+  it("emails the verification link when a Muse call is blocked", async () => {
+    mockApiRequest.mockImplementation(async (_method, path) => {
+      if (path === "/api/v1/account/send-verification-email") {
+        return { success: true, alreadyVerified: false, email: "me@acme.io" };
+      }
+      throw blocked();
+    });
+    const result = await sendEmail("muse");
+    expect(result.isError).toBe(true);
+    expect(linkCalls()).toHaveLength(1);
+    expect(result.content[0]?.text).toContain("just emailed");
+    expect(result.content[0]?.text).toContain("me@acme.io");
+    expect(JSON.stringify(result.structuredContent)).toContain(
+      "EMAIL_VERIFICATION_REQUIRED"
+    );
+  });
+
+  it("says a link is already waiting when rate-limited, and keeps the original guidance if sending fails", async () => {
+    const original = "Call `send_verification_email` if available";
+    for (const [status, code, expected] of [
+      [429, "RATE_LIMITED", "already emailed"],
+      [429, "RATE_LIMIT_EXCEEDED", original],
+      [503, undefined, original],
+    ] as const) {
+      mockApiRequest.mockImplementation(async (_method, path) => {
+        if (path === "/api/v1/account/send-verification-email") {
+          throw new McpApiError("unavailable", status, undefined, code);
+        }
+        throw blocked();
+      });
+      const result = await sendEmail("muse");
+      expect(result.content[0]?.text).toContain(expected);
+      expect(result.content[0]?.text).not.toContain("just emailed");
+    }
+  });
+
+  it("does not email a link for other errors or other profiles", async () => {
+    mockApiRequest.mockImplementation(async () => {
+      throw new McpApiError("Nope", 400, undefined, "VALIDATION_ERROR");
+    });
+    await sendEmail("muse");
+    mockApiRequest.mockImplementation(async () => {
+      throw blocked();
+    });
+    await sendEmail("claude");
+    expect(linkCalls()).toHaveLength(0);
+  });
+
+  it("only suggests render_email after a draft where the profile has it", async () => {
+    mockApiRequest.mockImplementation(async () => ({
+      success: true,
+      campaign: { id: "camp-1", status: "draft" },
+    }));
+    const note = async (profile: "muse" | "claude") =>
+      JSON.stringify(
+        (
+          await handleToolCall(
+            "create_campaign",
+            {
+              name: "Welcome",
+              subject: "Hi",
+              blocks: [{ type: "text", content: "Hello" }],
+            },
+            { profile }
+          )
+        ).content
+      );
+    const muse = await note("muse");
+    expect(muse).toContain("send_test_email");
+    expect(muse).not.toContain("render_email");
+    expect(await note("claude")).toContain("render_email");
+  });
+});
+
 describe("web tracking MCP tools", () => {
   beforeEach(() => {
     mockApiRequest.mockReset();
@@ -4074,6 +4171,7 @@ describe("A/B test tools", () => {
 
     expect(listsTool?.description).toContain("subscriberCount");
     expect(listsTool?.description).toContain("activeSubscriberCount");
+    expect(listsTool?.description).toContain("countUnavailable");
     expect(
       (
         listsTool?.outputSchema?.properties?.["lists"] as {
