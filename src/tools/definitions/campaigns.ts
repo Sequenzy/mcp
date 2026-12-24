@@ -1,5 +1,6 @@
 import type { Tool } from "../../mcp-types.js";
 import {
+  audienceFilterOperators,
   campaignEmailPresetSchema,
   campaignMaxRecipientsFieldDescription,
   campaignSendTimeOptimizationFieldDescription,
@@ -76,8 +77,7 @@ function buildTargetListsInputSchema(
       filters: {
         type: "array",
         items: { type: "object" },
-        description:
-          "Subscriber filter objects {id, field, operator, value}. Required when type is 'filtered'.",
+        description: `Subscriber filter objects {id, field, operator, value}, e.g. {id:'f1', field:'tag', operator:'contains', value:'vip'} for contacts with exactly that tag. Required when type is 'filtered'. An operator the field does not support is rejected. ${audienceFilterOperators}`,
       },
       filterJoinOperator: {
         type: "string",

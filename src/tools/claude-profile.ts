@@ -86,7 +86,7 @@ const CLAUDE_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
   remove_subscriber:
     "Unsubscribe a subscriber (keeps record/suppression). hardDelete true permanently deletes contact and history (cannot be undone).",
   get_subscriber:
-    "Get subscriber profile, tags, notes, lists, enrollments, stats, and recent activity.",
+    "Get subscriber profile, tags, notes, lists, enrollments, stats, and recent activity. analyticsUnavailable true means stats and activity are unknown, not empty.",
   list_subscriber_attributes:
     "List custom attribute names in use with type, array flag, sample, and usage count.",
   trigger_subscriber_event:
@@ -160,7 +160,7 @@ const CLAUDE_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
     "Disable a sequence (blocks new enrollments and holds current recipients).",
   enroll_subscribers_in_sequence: "Enroll up to 500 subscribers in a sequence.",
   list_transactional_emails:
-    "List transactional templates with subjects, slugs, and metrics.",
+    "List transactional templates with subjects, slugs, and metrics. statsUnavailable true means the zero stats are unknown.",
   get_transactional_email: "Get a transactional template by ID or slug.",
   send_email:
     "Queue a transactional email by templateId slug or subject+html. Pass stable idempotencyKey when retrying (deduped 14d).",
@@ -175,7 +175,7 @@ const CLAUDE_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
   get_conditional_block_stats:
     "Get per-condition stats for conditional blocks in an email or sequence.",
   get_subscriber_activity:
-    "Get a subscriber's activity events, email stats, and sequence enrollments.",
+    "Get a subscriber's activity events, email stats, and sequence enrollments. analyticsUnavailable true means they are unknown, not empty.",
   get_inbox_address: "Get this company's inbound Sequenzy inbox email address.",
   list_conversations: "List inbox conversations (replies and inbound emails).",
   get_conversation:

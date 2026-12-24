@@ -9,7 +9,7 @@ export const transactionalToolDefinitions: Tool[] = [
   {
     name: "list_transactional_emails",
     description:
-      "List transactional email templates with subjects, delivery metrics, API slugs, and dashboard URLs. Each item also carries `emailPreset`, the per-email Style > Format (branded or minimal, null for a standalone raw HTML email), so a chrome drift check across templates does not need one get_transactional_email call each. `managedBy` is `code` for emails created by `send_email` with `trackAs`: their content is a snapshot of recent sends and they cannot be sent by `templateId`. Search by name, slug, or email title; filter active state; and sort by sends, opens, open rate, clicks, or CTR.",
+      "List transactional email templates with subjects, delivery metrics, API slugs, and dashboard URLs. Each item also carries `emailPreset`, the per-email Style > Format (branded or minimal, null for a standalone raw HTML email), so a chrome drift check across templates does not need one get_transactional_email call each. `managedBy` is `code` for emails created by `send_email` with `trackAs`: their content is a snapshot of recent sends and they cannot be sent by `templateId`. Search by name, slug, or email title; filter active state; and sort by sends, opens, open rate, clicks, or CTR. When an item has `statsUnavailable: true`, its zero stats are unknown, not real, and the list is sorted by date; retry later.",
     inputSchema: {
       type: "object",
       properties: {

@@ -955,7 +955,7 @@ abandonment or price-drop settings. Timing values must be positive;
 | `preview_subscriber_sequences` | Read-only preview of active sequences that would start when adding a contact with the given `listIds` and `tags`; requires `sequences:read`.        |
 | `update_subscriber`           | Update email (`newEmail`), native profile and phone fields, SMS consent, attributes, tags, or global status.                                        |
 | `remove_subscriber`           | Unsubscribe while preserving suppression history, or permanently delete only with `hardDelete: true`.                                              |
-| `get_subscriber`              | Fetch subscriber details by email or external ID.                                                                                                  |
+| `get_subscriber`              | Fetch subscriber details by email or external ID. `analyticsUnavailable: true` means stats and activity are unknown.                                                                                                  |
 | `list_subscriber_attributes`  | List custom attribute names in use with value type, list flag, example, and sampled-contact count; use before setting attributes.                  |
 | `search_subscribers`          | Search by query, tags, list, status, segment, or one custom attribute, with automatic or resumable pagination.                                     |
 | `trigger_subscriber_event`    | Emit one custom event exactly as an integration would, applying sync rules and matching sequence triggers.                                         |
@@ -2174,7 +2174,7 @@ For compatibility with older agent prompts, top-level style keys such as `backgr
 
 | Tool                         | Description                                                                                |
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
-| `list_transactional_emails`  | Search/filter templates and sort by delivery metrics; returns subjects and dashboard URLs. |
+| `list_transactional_emails`  | Search/filter templates and sort by delivery metrics; returns subjects and dashboard URLs. `statsUnavailable: true` means the zero stats are unknown. |
 | `get_transactional_email`    | Read a transactional email by ID or slug.                                                  |
 | `create_transactional_email` | Create a transactional template from a prompt, HTML, or blocks.                            |
 | `update_transactional_email` | Update transactional metadata or body content.                                             |
@@ -2260,7 +2260,7 @@ arguments when retrying; the key remains valid for 14 days.
 | `list_email_metrics`      | Compare campaign and sequence-step funnels, replies, conversions, and revenue, including cross-sequence steps. |
 | `list_campaign_events`    | List paginated raw email events for a campaign.                                                                |
 | `list_sequence_events`    | List paginated raw events for a sequence, optionally scoped to one email step.                                 |
-| `get_subscriber_activity` | Get subscriber email stats, activity, and enrollments.                                                         |
+| `get_subscriber_activity` | Get subscriber email stats, activity, and enrollments. `analyticsUnavailable: true` means unknown, not none.                                                         |
 
 Campaign and sequence event filters accept `transport_failure` alongside
 delivery, bounce, complaint, engagement, unsubscribe, and delay events.

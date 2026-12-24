@@ -871,6 +871,39 @@ describe("subscriber MCP tools", () => {
     expect(payload.emailStats.sent).toBe(1);
     expect(payload.activity[0]?.eventName).toBe("saas.purchase");
     expect(payload.sequenceEnrollments[0]?.sequenceName).toBe("Welcome");
+    expect(payload).not.toHaveProperty("analyticsUnavailable");
+  });
+
+  it("passes analyticsUnavailable through get_subscriber_activity and documents it", async () => {
+    mockApiRequest.mockResolvedValue({
+      success: true,
+      subscriber: {
+        email: "detail@example.com",
+        emailStats: null,
+        activity: [],
+        sequenceEnrollments: [],
+        analyticsUnavailable: true,
+      },
+    });
+
+    const result = await handleToolCall("get_subscriber_activity", {
+      email: "detail@example.com",
+    });
+    expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
+      emailStats: null,
+      activity: [],
+      analyticsUnavailable: true,
+    });
+
+    for (const [name, flag] of [
+      ["get_subscriber", "analyticsUnavailable"],
+      ["get_subscriber_activity", "analyticsUnavailable"],
+      ["list_transactional_emails", "statsUnavailable"],
+    ] as const) {
+      expect(tools.find((tool) => tool.name === name)?.description).toContain(
+        flag
+      );
+    }
   });
 
   it("passes native firstName/lastName fields when adding a subscriber", async () => {

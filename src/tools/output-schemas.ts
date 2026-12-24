@@ -3345,7 +3345,7 @@ export const outputPropertiesByToolName: Record<
   },
   list_transactional_emails: {
     transactional: resourceListOutputProperty(
-      "transactional email with subject, all-time delivery metrics, and dashboard URL"
+      "transactional email with subject, all-time delivery metrics (unknown rather than zero when `statsUnavailable` is true), and dashboard URL"
     ),
   },
   get_transactional_email: {
@@ -3940,6 +3940,9 @@ export const outputPropertiesByToolName: Record<
   },
   get_subscriber_activity: {
     activity: resourceListOutputProperty("subscriber activity event"),
+    analyticsUnavailable: booleanOutputProperty(
+      "Present and true when email stats and activity could not be read. Treat them as unknown, not as no activity."
+    ),
     subscribers: resourceListOutputProperty("subscriber"),
     pagination: objectOutputProperty("Pagination metadata."),
   },

@@ -75,6 +75,7 @@ export interface DetailedSubscriberResult {
     customAttributes?: Record<string, unknown> | null;
     emailStats?: unknown;
     activity?: unknown[];
+    analyticsUnavailable?: boolean;
     sequenceEnrollments?: unknown[];
   };
 }

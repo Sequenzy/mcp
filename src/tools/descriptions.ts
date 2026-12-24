@@ -350,10 +350,14 @@ export const sequenceWaitUntilKeyDateSchema = {
   additionalProperties: false,
 } as const;
 
+/** Checked against the real operator table in audience-filter-operators.test.ts. */
+export const audienceFilterOperators =
+  "Operators per field: tag, firstName, lastName: contains, not_contains, is_empty, is_not_empty; email: contains, not_contains, is, is_not; list, emailProvider: is, is_not, is_empty, is_not_empty; status, smsStatus, phoneCountry, segment, pushDevice, pushSent, pushDelivered, pushClicked: is, is_not; phone: is_empty, is_not_empty, starts_with, not_starts_with, contains, not_contains; added: less_than, more_than; attribute: is, is_not, is_empty, is_not_empty, gte, lte, gt, lt, contains, not_contains; event, geofence, stripeProduct, commerceProduct, commerceCollection, emailSent, emailDelivered, emailOpened, emailClicked, emailComplained: is, is_not, at_least, less_than_count; emailBounced: is, is_not, is_temporary_bounce, is_permanent_bounce, at_least, less_than_count; stripeCurrentProduct, stripeTrialProduct: is, is_not, gte, lte, gt, lt.";
+
 export const sequenceAudienceSchema = {
   type: "object",
   description:
-    "Who to enroll. { type: 'all' } for every active contact with an email, { type: 'lists', listIds: [...] }, { type: 'segment', segmentId: '...' }, { type: 'filtered', filters: [...] } with subscriber filters, or { type: 'rules', include: [...], exclude: [...] } combining several. For hand-picked contacts beyond the 500 cap of enroll_subscribers_in_sequence, use { type: 'rules', include: [], includedSubscriberIds: [...] }. Same shape as campaign targetLists.",
+    "Who to enroll. { type: 'all' } for every active contact with an email, { type: 'lists', listIds: [...] }, { type: 'segment', segmentId: '...' }, { type: 'filtered', filters: [{ id: 'f1', field: 'tag', operator: 'contains', value: 'vip' }] } with subscriber filters, or { type: 'rules', include: [...], exclude: [...] } combining several. For hand-picked contacts beyond the 500 cap of enroll_subscribers_in_sequence, use { type: 'rules', include: [], includedSubscriberIds: [...] }. Same shape as campaign targetLists.",
   properties: {
     type: {
       type: "string",
@@ -364,6 +368,7 @@ export const sequenceAudienceSchema = {
     filters: {
       type: "array",
       items: { type: "object", additionalProperties: true },
+      description: `Subscriber filters {id, field, operator, value}. ${audienceFilterOperators}`,
     },
     filterJoinOperator: { type: "string", enum: ["and", "or"] },
     include: {

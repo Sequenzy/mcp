@@ -425,7 +425,7 @@ export const subscriberToolDefinitions: Tool[] = [
   {
     name: "get_subscriber",
     description:
-      "Get the full subscriber profile, including tags, notes, list memberships, sequence enrollments, email stats, and recent activity. For commerce customers, customAttributes include nightly predictive analytics: predictedLtv (next-12-month spend), churnRisk (percent), expectedNextOrderAt, avgDaysBetweenOrders, and predictionConfidence.",
+      "Get the full subscriber profile, including tags, notes, list memberships, sequence enrollments, email stats, and recent activity. For commerce customers, customAttributes include nightly predictive analytics: predictedLtv (next-12-month spend), churnRisk (percent), expectedNextOrderAt, avgDaysBetweenOrders, and predictionConfidence. When `analyticsUnavailable` is true, email stats and activity could not be read: treat them as unknown, not as no activity, and retry later.",
     inputSchema: {
       type: "object",
       properties: {

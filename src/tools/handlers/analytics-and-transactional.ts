@@ -1229,6 +1229,9 @@ export async function handleAnalyticsAndTransactionalTools(
         email: detail.subscriber.email,
         emailStats: detail.subscriber.emailStats ?? null,
         activity: detail.subscriber.activity ?? [],
+        ...(detail.subscriber.analyticsUnavailable && {
+          analyticsUnavailable: true,
+        }),
         sequenceEnrollments: detail.subscriber.sequenceEnrollments ?? [],
       };
       break;

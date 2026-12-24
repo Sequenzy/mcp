@@ -848,7 +848,7 @@ export const analyticsToolDefinitions: Tool[] = [
   {
     name: "get_subscriber_activity",
     description:
-      "Get one subscriber's recent activity events, their email stats, and their current sequence enrollments, with pagination for the activity list. Use it to answer what a contact received or did recently.",
+      "Get one subscriber's recent activity events, their email stats, and their current sequence enrollments, with pagination for the activity list. Use it to answer what a contact received or did recently. When `analyticsUnavailable` is true, the stats and activity could not be read: treat them as unknown, not as no activity, and retry later.",
     inputSchema: {
       type: "object",
       properties: {
