@@ -357,7 +357,7 @@ const CLAUDE_PARAM_OVERRIDES: Readonly<Record<string, string>> = {
     "pending, sent, delivered, opened, clicked, bounced, complained, failed, or suppressed.",
   "list_email_sends.bounceType": "Permanent, Transient, Soft, or Blocked.",
   "list_campaigns.status":
-    "draft, scheduled, sent, sending, cancelled, paused, waiting_approval, or rejected.",
+    "draft, scheduled, sent, sending, cancelled, paused, waiting_approval, waiting_reply, or rejected.",
   "list_conversations.status": "",
   "list_conversations.recipient": "Filter by inbox address.",
   "update_subscriber.status": "",
