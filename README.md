@@ -1,4 +1,6 @@
 # Sequenzy MCP Server
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sequenzy-mcp-03727317/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sequenzy-mcp-03727317)
+
 
 Official MCP server for [Sequenzy](https://sequenzy.com), the AI-native email marketing tool.
 
