@@ -4,7 +4,10 @@ import {
   emailThemePatchProperties,
 } from "../internal.js";
 
+import { migrationToolDefinitions } from "./migrations.js";
+
 export const accountToolDefinitions: Tool[] = [
+  ...migrationToolDefinitions,
   {
     name: "get_account",
     description: `Get your own Sequenzy account information (not your customers' B2B accounts; use list_accounts for those) including available companies, the current API key's permission scopes, and the API Keys management URL. Useful after a missing-scope error to inspect access and find the replacement-key settings. When the key has access to multiple companies, other tools need a target company: either one selected with select_company or a companyId passed in each call.
@@ -1580,7 +1583,7 @@ Requires the companies:manage scope and owner or admin access to the company.`,
   {
     name: "get_tracking_settings",
     description:
-      "Get the company's email tracking and signup consent configuration: account-wide and Transactional API open/click defaults, unsubscribe tracking, opt-in strict bot filtering, default attribution window, automatic UTM tagging, the company tracking domain (shared by every sending domain) and its verification status, inbound reply-tracking settings, and whether double opt-in is required for new contacts. Use this to audit measurement readiness, to explain why opens or clicks may not be recorded, and to check how contacts enter the list before investigating bot or alias signups.",
+      "Get the company's email tracking and signup consent configuration: account-wide and Transactional API open/click defaults, unsubscribe tracking, opt-in strict bot filtering, default attribution window, automatic UTM tagging, the company tracking domain (shared by every sending domain) and its verification status, inbound reply-tracking settings, the signup domain and country blocklists, and whether double opt-in is required for new contacts. Use this to audit measurement readiness, to explain why opens or clicks may not be recorded, and to check how contacts enter the list before investigating bot or alias signups.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1595,7 +1598,7 @@ Requires the companies:manage scope and owner or admin access to the company.`,
   {
     name: "update_tracking_settings",
     description:
-      "Update the company's email tracking defaults: account-wide open and click tracking, narrower open, click, and reply defaults for Transactional API sends, unsubscribe tracking, opt-in strict bot filtering, the default attribution window, and automatic UTM tagging, plus the account-wide double opt-in requirement for new contacts. Applies to emails sent afterwards; already-sent emails keep the links they were rendered with. Transactional API defaults cannot enable an account-wide setting that is off, and an individual send may opt out again. Provide at least one field. Account-wide reply tracking (inbound email, reply domain mode, reply forwarding) is on update_company. The company tracking domain is managed with set_tracking_domain, verify_tracking_domain and remove_tracking_domain.",
+      "Update the company's email tracking defaults: account-wide open and click tracking, narrower open, click, and reply defaults for Transactional API sends, unsubscribe tracking, opt-in strict bot filtering, the default attribution window, and automatic UTM tagging, plus signup domain and country blocklists and double opt-in for new contacts. Applies to emails sent afterwards; already-sent emails keep the links they were rendered with. Transactional API defaults cannot enable an account-wide setting that is off, and an individual send may opt out again. Provide at least one field. Account-wide reply tracking (inbound email, reply domain mode, reply forwarding) is on update_company. The company tracking domain is managed with set_tracking_domain, verify_tracking_domain and remove_tracking_domain.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1617,12 +1620,12 @@ Requires the companies:manage scope and owner or admin access to the company.`,
         transactionalOpenTrackingEnabled: {
           type: "boolean",
           description:
-            "Whether Transactional API sends include the open-tracking pixel by default. This cannot enable opens when openTrackingEnabled is false; individual sends may still opt out.",
+            "Default open tracking for Transactional API sends. This cannot enable opens when openTrackingEnabled is false; individual sends may still opt out.",
         },
         transactionalClickTrackingEnabled: {
           type: "boolean",
           description:
-            "Whether Transactional API sends rewrite links for click tracking by default. This cannot enable clicks when clickTrackingEnabled is false; individual sends may still opt out.",
+            "Default click tracking for Transactional API sends. This cannot enable clicks when clickTrackingEnabled is false; individual sends may still opt out.",
         },
         transactionalReplyTrackingEnabled: {
           type: "boolean",
@@ -1632,22 +1635,36 @@ Requires the companies:manage scope and owner or admin access to the company.`,
         strictBotFilteringEnabled: {
           type: "boolean",
           description:
-            "Opt in to aggressive bot detection: strict user-agent patterns, datacenter and Microsoft Azure IPs, fast campaign and sequence clicks from IPs clicking other recipients' emails, and cross-send IP sweeps. Off by default because it can also discard real engagement, lowering reported open and click rates. Enable it when the audience sits behind email-security appliances that inflate engagement.",
+            "Filter likely bots more aggressively. This checks user agents, datacenter and Microsoft Azure IPs, rapid clicks across recipients, and cross-send IP sweeps. Off by default because it can also discard real engagement, lowering reported open and click rates. Enable it when the audience sits behind email-security appliances that inflate engagement.",
         },
         unsubscribeTrackingEnabled: {
           type: "boolean",
           description:
-            "Whether unsubscribe links that point to other services are routed through your tracking domain. Sequenzy's own unsubscribe and preference links, including the one-click unsubscribe header, always use your tracking domain (or the shared one). Actual unsubscribes and their email attribution are recorded either way.",
+            "Route external unsubscribe links through your tracking domain. Sequenzy's own unsubscribe and preference links, including the one-click unsubscribe header, always use your tracking domain (or the shared one). Actual unsubscribes and their email attribution are recorded either way.",
         },
         emailContentStorageEnabled: {
           type: "boolean",
           description:
-            "Leave this true unless the user explicitly needs it off for privacy reasons; most workspaces never change it. Whether Sequenzy keeps each sent email's rendered content and subject, and the IP address, user agent and country of opens and clicks. When false, sent-email records keep the email's name in place of its subject and no body once sent, opens and clicks store no IP address, user agent or country, and view-in-browser links stop working. Body and subject rules apply to emails sent afterwards; IP address, user agent and country follow the setting at each open or click.",
+            "Keep enabled unless the user requests privacy restrictions. Controls whether Sequenzy keeps each sent email's rendered content and subject, and the IP address, user agent and country of opens and clicks. When false, sent-email records keep the email's name in place of its subject and no body once sent, opens and clicks store no IP address, user agent or country, and view-in-browser links stop working. Body and subject rules apply to emails sent afterwards; IP address, user agent and country follow the setting at each open or click.",
         },
         defaultAttributionWindowHours: {
           type: "number",
           description:
             "Default revenue attribution window in hours (1-720). Used by goals and revenue reporting when no per-goal window is set.",
+        },
+        blockedSignupDomains: {
+          type: "array",
+          items: { type: "string" },
+          maxItems: 500,
+          description:
+            "Replace blocked signup and marketing domains (includes subdomains). Read consent with get_tracking_settings before adding entries. Pass [] to clear.",
+        },
+        blockedSignupCountries: {
+          type: "array",
+          items: { type: "string" },
+          maxItems: 249,
+          description:
+            "Replace blocked signup and marketing countries (ISO alpha-2). Unknown countries are allowed. Pass [] to clear.",
         },
         doubleOptInEnabled: {
           type: "boolean",
@@ -1657,7 +1674,7 @@ Requires the companies:manage scope and owner or admin access to the company.`,
         doubleOptInRedirectUrl: {
           type: ["string", "null"],
           description:
-            "Where the hosted confirmation page sends subscribers after they confirm - typically a branded thank-you or welcome page on the company's own site. Must be an http(s) URL; a bare domain is normalized to https. To show the subscriber's details on that page, put merge tags in the query string: {{EMAIL}}, {{FIRST_NAME}}, {{LAST_NAME}}, {{SUBSCRIBER_ID}}, {{LISTS}} and {{TAGS}} ({{LISTS}} is the names of the public lists the signup joins and {{TAGS}} the tags it applied, both comma-separated), for example https://example.com/welcome?name={{FIRST_NAME}}&list={{LISTS}}. They are replaced with the confirming subscriber's URL-encoded values at redirect time and are empty when unknown; merge tags outside the query string and any other placeholders (such as {{NAME}} or {{subscriber.PLAN}}) are left as written, so use only the six listed. Pass null to clear it, which keeps subscribers on the hosted confirmation page (branded with the company's name, logo, and colors).",
+            "Redirect URL after signup confirmation. Must be an http(s) URL; a bare domain is normalized to https. To show the subscriber's details on that page, put merge tags in the query string: {{EMAIL}}, {{FIRST_NAME}}, {{LAST_NAME}}, {{SUBSCRIBER_ID}}, {{LISTS}} and {{TAGS}} ({{LISTS}} is the names of the public lists the signup joins and {{TAGS}} the tags it applied, both comma-separated), for example https://example.com/welcome?name={{FIRST_NAME}}&list={{LISTS}}. They are replaced with the confirming subscriber's URL-encoded values at redirect time and are empty when unknown; merge tags outside the query string and any other placeholders (such as {{NAME}} or {{subscriber.PLAN}}) are left as written, so use only the six listed. Pass null to clear it, which keeps subscribers on the hosted confirmation page (branded with the company's name, logo, and colors).",
         },
         autoUtmEnabled: {
           type: "boolean",

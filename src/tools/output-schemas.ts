@@ -186,6 +186,8 @@ export function resourceListOutputProperty(
 const EMAIL_FUNNEL_STATS_HINT =
   "`opened` and `clicked` are unique counts deduplicated by email send (one recipient opening five times counts once), not total open events. Every count is attributed to the sends made inside the requested window, including engagement that arrives after the window ends, so `opened <= delivered <= sent` always holds. Rates use `rateDenominator` (`delivered`, or `sent` when no delivery events were recorded, reported as `rateDenominatorBasis`); `deliveryRate` and `bounceRate` divide by `sent`.";
 
+const INBOX_HINT =
+  "Inbox with id, address, domain, status (active, or pending while its domain is not verified) and createdAt.";
 const RECEIVING_DOMAIN_HINT =
   "Receiving domain {id, domain, status (verified|pending|failed), records [{type MX|TXT, name, value, priority?, status}] to publish, error, claimExpiresAt (when an unverified name stops being reserved), verifiedAt, lastCheckedAt, createdAt}.";
 
@@ -325,6 +327,26 @@ const subscriberOperationOutputProperty: OutputSchemaProperty = {
   },
 };
 
+const salesforceProperties: OutputSchemaProperties = {
+  integrationId: stringOutputProperty("Salesforce integration ID."),
+  provider: stringOutputProperty("Always salesforce."),
+  orgId: stringOutputProperty("Salesforce organization ID."),
+  revision: stringOutputProperty(
+    "Use this revision with the next replacement."
+  ),
+  config: objectOutputProperty("Saved scope, options and field mappings."),
+  status: nullableStringOutputProperty("Background sync status."),
+  phase: nullableStringOutputProperty("Object or cleanup phase."),
+  lastSyncAt: nullableStringOutputProperty("Last completed sweep."),
+  nextAttemptAt: nullableStringOutputProperty(
+    "Earliest time of the next scheduled attempt."
+  ),
+  error: nullableStringOutputProperty("Latest safe error or warning."),
+  synced: { type: "integer", description: "Records reconciled." },
+  skipped: { type: "integer", description: "Records skipped." },
+  errors: { type: "integer", description: "Records with errors." },
+};
+
 export const outputPropertiesByToolName: Record<
   string,
   OutputSchemaProperties
@@ -334,6 +356,23 @@ export const outputPropertiesByToolName: Record<
   cancel_subscriber_operation: { operation: subscriberOperationOutputProperty },
   list_subscriber_operations: {
     operations: { type: "array", items: subscriberOperationOutputProperty },
+  },
+  discover_marketo_migration: {
+    data: objectOutputProperty("Marketo discovery run ID and status."),
+  },
+  get_migration_run: {
+    data: objectOutputProperty(
+      "Migration inventory, approval, status and issues."
+    ),
+  },
+  approve_migration_plan: {
+    data: objectOutputProperty("Reviewed migration plan and run status."),
+  },
+  start_migration: {
+    data: objectOutputProperty("Queued migration run and status."),
+  },
+  cancel_migration: {
+    data: objectOutputProperty("Cancelled migration run and status."),
   },
   get_account_usage: {
     usage: objectOutputProperty(
@@ -891,11 +930,11 @@ export const outputPropertiesByToolName: Record<
   },
   disconnect_integration: {
     integrationId: stringOutputProperty("The disconnected integration ID."),
-    provider: stringOutputProperty("lemon_squeezy"),
+    provider: stringOutputProperty("Disconnected provider."),
     cleanupWarning: {
       type: ["string", "null"],
       description:
-        "Null after successful cleanup. A warning means locally disconnected; repeat disconnect to retry managed webhook removal.",
+        "Null on success. A warning means locally disconnected. Revoke access in Salesforce, delete a leftover webhook in SparkLoop or repeat disconnect for Lemon Squeezy.",
     },
     message: stringOutputProperty(
       "Disconnection result and recovery instructions."
@@ -915,6 +954,20 @@ export const outputPropertiesByToolName: Record<
     ),
     message: messageOutputProperty,
   },
+  get_salesforce_settings: {
+    ...salesforceProperties,
+    optInFields: {
+      type: "array",
+      description: "Opt-in checkbox choices.",
+      items: objectOutputProperty("Object, name and label."),
+    },
+    campaigns: {
+      type: "array",
+      description: "Salesforce Campaigns when requested.",
+      items: objectOutputProperty("Campaign id and name."),
+    },
+  },
+  update_salesforce_settings: salesforceProperties,
   get_attio_mapping: {
     integrationId: stringOutputProperty("The Attio integration inspected."),
     provider: stringOutputProperty("Always `attio`."),
@@ -1228,7 +1281,7 @@ export const outputPropertiesByToolName: Record<
       "Account-wide open/click flags, transactionalOpenTrackingEnabled and transactionalClickTrackingEnabled defaults for Transactional API sends, unsubscribe tracking, the opt-in strictBotFilteringEnabled bot-detection flag, emailContentStorageEnabled (false: no stored email content or subjects, and no IP address, user agent or country on opens and clicks), plus the default attribution window in hours."
     ),
     consent: objectOutputProperty(
-      "Signup consent settings: doubleOptInEnabled, doubleOptInEmailId for the confirmation email sent to pending contacts (null when double opt-in has never been enabled), and doubleOptInRedirectUrl for where the hosted confirmation page sends subscribers after confirming (null keeps them on the branded confirmation page; merge tags such as {{EMAIL}} in its query string are returned as stored and filled in per subscriber at redirect time)."
+      "Signup consent settings: blockedSignupDomains and blockedSignupCountries (string arrays), doubleOptInEnabled, doubleOptInEmailId for the confirmation email sent to pending contacts (null when double opt-in has never been enabled), and doubleOptInRedirectUrl for where the hosted confirmation page sends subscribers after confirming (null keeps them on the branded confirmation page; merge tags such as {{EMAIL}} in its query string are returned as stored and filled in per subscriber at redirect time)."
     ),
     autoUtm: objectOutputProperty(
       "Automatic UTM tagging state and its configured parameters."
@@ -1246,7 +1299,7 @@ export const outputPropertiesByToolName: Record<
       "Account-wide open/click flags, transactionalOpenTrackingEnabled and transactionalClickTrackingEnabled defaults for Transactional API sends, unsubscribe tracking, the opt-in strictBotFilteringEnabled bot-detection flag, emailContentStorageEnabled (false: no stored email content or subjects, and no IP address, user agent or country on opens and clicks), plus the default attribution window in hours, after the update."
     ),
     consent: objectOutputProperty(
-      "Signup consent settings after the update: doubleOptInEnabled, doubleOptInEmailId for the confirmation email (provisioned automatically the first time double opt-in is enabled), and doubleOptInRedirectUrl for the post-confirmation redirect (null keeps subscribers on the branded confirmation page; merge tags such as {{EMAIL}} in its query string are returned as stored and filled in per subscriber at redirect time)."
+      "Signup consent settings after the update: blockedSignupDomains and blockedSignupCountries (string arrays), doubleOptInEnabled, doubleOptInEmailId for the confirmation email (provisioned automatically the first time double opt-in is enabled), and doubleOptInRedirectUrl for the post-confirmation redirect (null keeps subscribers on the branded confirmation page; merge tags such as {{EMAIL}} in its query string are returned as stored and filled in per subscriber at redirect time)."
     ),
     autoUtm: objectOutputProperty(
       "Automatic UTM tagging state and its configured parameters, after the update."
@@ -1621,6 +1674,19 @@ export const outputPropertiesByToolName: Record<
   sync_products: {
     job: resourceOutputProperty("product sync job"),
     jobId: stringOutputProperty("Queued product sync job ID."),
+  },
+  get_lead_scoring: {
+    data: resourceOutputProperty("lead scoring configuration"),
+  },
+  update_lead_scoring: {
+    data: resourceOutputProperty("saved scoring configuration"),
+  },
+  list_lead_destinations: {
+    data: resourceOutputProperty("team and sequence options"),
+  },
+  get_lead_score: { data: resourceOutputProperty("score with change history") },
+  list_lead_score_changes: {
+    data: resourceOutputProperty("score change page with nextCursor"),
   },
   list_accounts: {
     accounts: arrayOutputProperty(
@@ -4014,6 +4080,29 @@ export const outputPropertiesByToolName: Record<
       description: "Inbox addresses conversations started at.",
       items: stringOutputProperty("Inbox address."),
     },
+  },
+  list_inboxes: {
+    inboxes: {
+      type: "array",
+      description: "Inboxes the company created.",
+      items: objectOutputProperty(INBOX_HINT),
+    },
+    domains: {
+      type: "array",
+      description: "Domains a new inbox can use, default first.",
+      items: stringOutputProperty("Domain."),
+    },
+  },
+  create_inbox: {
+    created: booleanOutputProperty(
+      "True when the inbox was created; false when the company already had it."
+    ),
+    inbox: objectOutputProperty(INBOX_HINT),
+  },
+  delete_inbox: {
+    inbox: objectOutputProperty(
+      "The inbox that was deleted. New mail to its address is dropped."
+    ),
   },
   list_receiving_domains: {
     receivingDomains: {

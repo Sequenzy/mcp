@@ -1,4 +1,3 @@
-import { AjvJsonSchemaValidator } from "@modelcontextprotocol/server/validators/ajv";
 import {
   afterAll,
   afterEach,
@@ -9,6 +8,8 @@ import {
   mock,
   spyOn,
 } from "bun:test";
+
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/server/validators/ajv";
 
 import { McpApiError } from "../error-output.js";
 
@@ -1735,6 +1736,40 @@ describe("read-only audit tools", () => {
     expect(inputSchema?.properties).toHaveProperty(
       "transactionalReplyTrackingEnabled"
     );
+  });
+
+  it("exposes and forwards signup blocklists, including an explicit clear", async () => {
+    const tool = tools.find(
+      (candidate) => candidate.name === "update_tracking_settings"
+    );
+    expect(tool?.inputSchema.properties).toMatchObject({
+      blockedSignupCountries: { type: "array" },
+      blockedSignupDomains: { type: "array" },
+    });
+    const consent = {
+      blockedSignupDomains: ["rival.com"],
+      blockedSignupCountries: [],
+    };
+    mockApiRequest.mockResolvedValueOnce({ success: true, consent });
+    const result = await handleToolCall("update_tracking_settings", {
+      companyId: "company_123",
+      ...consent,
+    });
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "PATCH",
+      "/api/v1/tracking-settings",
+      consent,
+      "company_123"
+    );
+    expect(result.structuredContent?.["consent"]).toEqual(consent);
+    expect(
+      (
+        await handleToolCall("update_tracking_settings", {
+          companyId: "company_123",
+          blockedSignupCountries: "US",
+        })
+      ).isError
+    ).toBe(true);
   });
 
   it("forwards doubleOptInEnabled and surfaces the consent block", async () => {
@@ -10443,6 +10478,35 @@ describe("update_sequence tool", () => {
     expect(mockApiRequest).not.toHaveBeenCalled();
   });
 
+  it("forwards the sequence-only redirect and preserves an explicit clear", async () => {
+    for (const sequenceUnsubscribeRedirectUrl of [
+      "https://example.com/thanks",
+      null,
+    ]) {
+      mockApiRequest.mockResolvedValueOnce({
+        success: true,
+        sequence: {
+          id: "seq_123",
+          name: "Welcome",
+          status: "draft",
+          sequenceUnsubscribeRedirectUrl,
+        },
+      });
+      const result = await handleToolCall("update_sequence", {
+        companyId: "comp_123",
+        sequenceId: "seq_123",
+        sequenceUnsubscribeRedirectUrl,
+      });
+      expect(result.isError).toBeUndefined();
+      expect(mockApiRequest).toHaveBeenLastCalledWith(
+        "PUT",
+        "/api/v1/sequences/seq_123",
+        { sequenceUnsubscribeRedirectUrl },
+        "comp_123"
+      );
+    }
+  });
+
   it("forwards publicName and maps clearPublicName to null on update_sequence", async () => {
     mockApiRequest.mockResolvedValueOnce({
       success: true,
@@ -17055,6 +17119,39 @@ describe("inbox tools", () => {
     );
   });
 
+  it("routes the inbox tools to the public API", async () => {
+    for (const [name, args, method, path, body] of [
+      ["list_inboxes", {}, "GET", "/api/v1/conversations/inboxes", undefined],
+      [
+        "create_inbox",
+        { name: "hotel", domain: "acme.com" },
+        "POST",
+        "/api/v1/conversations/inboxes",
+        { name: "hotel", domain: "acme.com" },
+      ],
+      [
+        "delete_inbox",
+        { inbox: "hotel@acme.com" },
+        "DELETE",
+        "/api/v1/conversations/inboxes/hotel%40acme.com",
+        undefined,
+      ],
+    ] as const) {
+      mockApiRequest.mockClear();
+      mockApiRequest.mockResolvedValueOnce({ success: true });
+      await handleToolCall(name, { ...args, companyId: "comp_123" });
+      expect(mockApiRequest).toHaveBeenCalledWith(
+        method,
+        path,
+        body,
+        "comp_123"
+      );
+    }
+    mockApiRequest.mockClear();
+    expect((await handleToolCall("create_inbox", {})).isError).toBe(true);
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
+
   it("routes the receiving domain tools to the public API", async () => {
     const receivingDomain = {
       id: "rd_123",
@@ -18633,5 +18730,69 @@ describe("transactional labels", () => {
     expect(
       tools.find((tool) => tool.name === name)?.inputSchema.properties?.labels
     ).toMatchObject({ type: "array", items: { type: "string" } });
+  });
+});
+
+describe("provider migration controls", () => {
+  it("uses the reviewed company and requires confirmation for each change", async () => {
+    mockApiRequest.mockReset();
+    mockApiRequest.mockResolvedValue({ success: true, data: { id: "run_1" } });
+    expect(
+      tools.find((t) => t.name === "start_migration")?.inputSchema.required
+    ).toContain("confirm");
+    await handleToolCall("discover_marketo_migration", {
+      credential: "secure-fixture",
+      companyId: "test",
+    });
+    expect(mockApiRequest).toHaveBeenLastCalledWith(
+      "POST",
+      "/api/v1/migrations/marketo",
+      { credential: "secure-fixture" },
+      "test"
+    );
+    const args = { runId: "run_1", companyId: "test" };
+    await handleToolCall("get_migration_run", args);
+    expect(mockApiRequest).toHaveBeenLastCalledWith(
+      "GET",
+      "/api/v1/migrations/run_1",
+      undefined,
+      "test"
+    );
+    for (const name of [
+      "approve_migration_plan",
+      "start_migration",
+      "cancel_migration",
+    ])
+      expect((await handleToolCall(name, args)).isError).toBe(true);
+    expect(mockApiRequest).toHaveBeenCalledTimes(2);
+    const selection = {
+      reviewedAt: "timestamp",
+      resourceIds: ["lists"],
+      resourceOptions: { lists: { selectedIds: ["1"] } },
+    };
+    await handleToolCall("approve_migration_plan", {
+      ...args,
+      confirm: true,
+      ...selection,
+    });
+    expect(mockApiRequest).toHaveBeenLastCalledWith(
+      "POST",
+      "/api/v1/migrations/run_1/approve-plan",
+      selection,
+      "test"
+    );
+    for (const action of ["start", "cancel"]) {
+      await handleToolCall(`${action}_migration`, {
+        ...args,
+        confirm: true,
+        ...(action === "start" ? { reviewedAt: "approved" } : {}),
+      });
+      expect(mockApiRequest).toHaveBeenLastCalledWith(
+        "POST",
+        `/api/v1/migrations/run_1/${action}`,
+        action === "start" ? { reviewedAt: "approved" } : undefined,
+        "test"
+      );
+    }
   });
 });

@@ -33,6 +33,8 @@ const INTEGRATION_TOOL_NAMES = [
   "get_integration_pixel",
   "activate_integration_pixel",
   "get_attio_mapping",
+  "get_salesforce_settings",
+  "update_salesforce_settings",
   "update_attio_settings",
 ];
 
@@ -1001,4 +1003,44 @@ describe("integration tool routing", () => {
       undefined
     );
   });
+});
+
+it("exposes scoped Salesforce reads and revision-checked writes", async () => {
+  const read = tools.find((tool) => tool.name === "get_salesforce_settings");
+  const write = tools.find(
+    (tool) => tool.name === "update_salesforce_settings"
+  );
+  expect(read?.annotations?.readOnlyHint).toBe(true);
+  expect(write?.annotations?.destructiveHint).toBe(true);
+  expect(write?.inputSchema.required).toEqual([
+    "integrationId",
+    "revision",
+    "config",
+  ]);
+  expect(JSON.stringify(write?.inputSchema)).toContain("contactOptInField");
+  expect(JSON.stringify(write?.inputSchema)).toContain("leadOptInField");
+  const ids = { companyId: "co", integrationId: "int/1" };
+  await handleToolCall("get_salesforce_settings", { ...ids, catalog: true });
+  expect(mockApiRequest).toHaveBeenCalledWith(
+    "GET",
+    "/api/v1/integrations/int%2F1/salesforce?catalog=true",
+    undefined,
+    "co"
+  );
+  const body = {
+    revision: "current",
+    config: {
+      enabled: false,
+      scope: "both",
+      leadOptInField: "Email_Opt_In__c",
+      contactOptInField: null,
+    },
+  };
+  await handleToolCall("update_salesforce_settings", { ...ids, ...body });
+  expect(mockApiRequest).toHaveBeenCalledWith(
+    "PATCH",
+    "/api/v1/integrations/int%2F1/salesforce",
+    body,
+    "co"
+  );
 });

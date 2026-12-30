@@ -17,6 +17,7 @@ import { handleSavedFormTools } from "./forms.js";
 import { handleGalleryBrandRequestTools } from "./gallery-brand-requests.js";
 import { handleGalleryExampleTools } from "./gallery-examples.js";
 import { handleGalleryWatchlistTools } from "./gallery-watchlist.js";
+import { handleLeadScoringTools } from "./lead-scoring.js";
 import { handleGeofenceTools } from "./geofences.js";
 import { handleImageAssetTools } from "./image-assets.js";
 import { handleInAppCampaignTools } from "./in-app-campaigns.js";
@@ -67,6 +68,7 @@ export const toolHandlers = [
   handleSequenceEmailVariationTools,
   handleAnalyticsAndTransactionalTools,
   handleTeamInboxWebhookTools,
+  handleLeadScoringTools,
   handleGeofenceTools,
   handleReceivingDomainTools,
   handleDataExportTools,

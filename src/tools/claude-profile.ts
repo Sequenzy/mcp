@@ -13,7 +13,8 @@ import {
 /**
  * Claude directory profile: the everyday Muse set plus
  * design brief, template creation, suppressions, email/sequence preview,
- * pre-send link/image checks, segment creation, and sending-domain health.
+ * pre-send link/image checks, segment creation, sending-domain health, and
+ * inbox creation.
  */
 export const CLAUDE_TOOL_NAMES = [
   ...MUSE_TOOL_NAMES,
@@ -24,6 +25,8 @@ export const CLAUDE_TOOL_NAMES = [
   "check_email",
   "preview_sequence",
   "get_account_health",
+  "list_inboxes",
+  "create_inbox",
 ] as const;
 
 const CLAUDE_TOOL_NAME_SET: ReadonlySet<string> = new Set(CLAUDE_TOOL_NAMES);
@@ -177,6 +180,10 @@ const CLAUDE_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
   get_subscriber_activity:
     "Get a subscriber's activity events, email stats, and sequence enrollments. analyticsUnavailable true means they are unknown, not empty.",
   get_inbox_address: "Get this company's inbound Sequenzy inbox email address.",
+  list_inboxes:
+    "List inboxes created to receive email, and `domains` a new one can use. Filter list_conversations by address as `recipient`.",
+  create_inbox:
+    "Create an email address that receives mail right away. Use the returned inbox.address, never guess it. On inbound.sequenzy.com it gets a random ending and every call makes a new address: check list_inboxes before retrying.",
   list_conversations: "List inbox conversations (replies and inbound emails).",
   get_conversation:
     "Get conversation history, subscriber, and signed attachment URLs.",
@@ -215,7 +222,7 @@ const CLAUDE_PARAM_OVERRIDES: Readonly<Record<string, string>> = {
   "render_email.blocks":
     "Inline blocks (same schema as `create_campaign.blocks`; not with saved IDs/html).",
   "create_segment.filters":
-    "[{id?,field,operator,value,propertyFilters?}]. Fields: status, email, phone, phoneCountry, smsStatus, tag, firstName, lastName, list, emailProvider, added, emailSent/Delivered/Opened/Clicked/Bounced/Complained, pushDevice/Sent/Delivered/Clicked, attribute (k:v), event (e:30d|all), pollResponse, segment, stripeProduct/CurrentProduct/TrialProduct, commerceProduct, commerceCollection, geofence. Ops: is/is_not, is_empty/is_not_empty, contains/not_contains, starts_with/not_starts_with, less_than/more_than, at_least/less_than_count, gte/lte/gt/lt, is_temporary_bounce/is_permanent_bounce. Event propertyFilters (max 10): [{path,operator(exists|not_exists|equals|not_equals|one_of|contains|greater_than|less_than),value?}].",
+    "[{id?,field,operator,value,propertyFilters?}]. Fields: leadScore (integer string), status, email, phone, phoneCountry, smsStatus, tag, firstName, lastName, list, emailProvider, added, emailSent/Delivered/Opened/Clicked/Bounced/Complained, pushDevice/Sent/Delivered/Clicked, attribute (k:v), event (e:30d|all), pollResponse, segment, stripeProduct/CurrentProduct/TrialProduct, commerceProduct, commerceCollection, geofence. Ops: is/is_not, is_empty/is_not_empty, contains/not_contains, starts_with/not_starts_with, less_than/more_than, at_least/less_than_count, gte/lte/gt/lt, is_temporary_bounce/is_permanent_bounce. Event propertyFilters (max 10): [{path,operator(exists|not_exists|equals|not_equals|one_of|contains|greater_than|less_than),value?}].",
   "create_segment.root":
     "{kind:'group',id?,joinOperator:'and'|'or',children:[filter|group]}. Not with filters/filterJoinOperator.",
   "create_subscriber_import.subscribers":
@@ -358,6 +365,9 @@ const CLAUDE_PARAM_OVERRIDES: Readonly<Record<string, string>> = {
   "list_email_sends.bounceType": "Permanent, Transient, Soft, or Blocked.",
   "list_campaigns.status":
     "draft, scheduled, sent, sending, cancelled, paused, waiting_approval, waiting_reply, or rejected.",
+  "create_inbox.name": "Name before the @, e.g. hotel.",
+  "create_inbox.domain":
+    "Omit for the oldest verified receiving domain, else inbound.sequenzy.com (no DNS).",
   "list_conversations.status": "",
   "list_conversations.recipient": "Filter by inbox address.",
   "update_subscriber.status": "",

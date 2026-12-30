@@ -273,6 +273,35 @@ export const OPENAI_JUSTIFICATIONS_PART_2: Readonly<
     destructive: "Read-only, so nothing can be deleted, overwritten or sent.",
     openWorld: "Reads the company's own contact data only.",
   },
+  get_lead_scoring: {
+    readOnly: "Reads workspace scoring rules and refresh status.",
+    destructive: "Leaves all contacts, scores and rules unchanged.",
+    openWorld: "Uses only the selected workspace's stored data.",
+  },
+  list_lead_destinations: {
+    readOnly: "Reads eligible team members and manual sequences.",
+    destructive: "Leaves all contacts, scores and rules unchanged.",
+    openWorld: "Uses only the selected workspace's stored data.",
+  },
+  get_lead_score: {
+    readOnly: "Reads the current score and history of one contact.",
+    destructive: "Leaves all contacts, scores and rules unchanged.",
+    openWorld: "Uses only the selected workspace's stored data.",
+  },
+  list_lead_score_changes: {
+    readOnly: "Reads a page of changes and qualification transitions.",
+    destructive: "Leaves all contacts, scores and rules unchanged.",
+    openWorld: "Uses only the selected workspace's stored data.",
+  },
+  update_lead_scoring: {
+    readOnly: "Replaces scoring rules and thresholds in this workspace.",
+    destructive:
+      "Overwrites the previous model and can change scores and segment membership for existing contacts.",
+    openWorld:
+      "Future crossings can email teammates and enroll contacts in sequences that send messages.",
+    effects:
+      "Recalculates profiles and changes future sales alerts and customer sequence enrollment.",
+  },
   list_accounts: {
     readOnly:
       "Strictly a read: lists the company's customer accounts (B2B organizations) with search and paging.",

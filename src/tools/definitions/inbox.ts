@@ -286,6 +286,67 @@ export const inboxToolDefinitions: Tool[] = [
     },
   },
   {
+    name: "list_inboxes",
+    description:
+      "List the inboxes this company created to receive email, and `domains`: the domains a new inbox can use, default first. Pass an address as `recipient` to list_conversations for the conversations that started there.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description:
+            "Company ID. If not provided, uses the currently selected company.",
+        },
+      },
+    },
+  },
+  {
+    name: "create_inbox",
+    description:
+      "Create an email address that receives mail right away, for example one per service you sign up to. On the company's verified receiving domain it is exactly name@domain; with no such domain it is name-xxxxxx@inbound.sequenzy.com with a random ending, and no DNS is needed. Use the returned `inbox.address`; never guess it. On an own domain, creating an existing inbox returns it with created false; on inbound.sequenzy.com every call makes a new address, so check list_inboxes before retrying. Everyone with inbox access can read its mail. Up to 100 per company.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description:
+            "Company ID. If not provided, uses the currently selected company.",
+        },
+        name: {
+          type: "string",
+          description:
+            "Name before the @, e.g. hotel. Letters, numbers, dots, dashes or underscores.",
+        },
+        domain: {
+          type: "string",
+          description:
+            "One of `domains` from list_inboxes. Defaults to the oldest verified receiving domain, else inbound.sequenzy.com.",
+        },
+      },
+      required: ["name"],
+    },
+  },
+  {
+    name: "delete_inbox",
+    description:
+      "Destructive: delete an inbox. New mail to its address is dropped, except replies to emails the company sent from it; conversations already received stay. An address on an own domain can be created again; one on inbound.sequenzy.com cannot. Confirm with the user first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description:
+            "Company ID. If not provided, uses the currently selected company.",
+        },
+        inbox: {
+          type: "string",
+          description: "Inbox address or inbox ID from list_inboxes.",
+        },
+      },
+      required: ["inbox"],
+    },
+  },
+  {
     name: "mark_conversation_read",
     description: "Mark all unread inbound messages in a conversation as read.",
     inputSchema: {

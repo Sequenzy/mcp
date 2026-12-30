@@ -5,6 +5,7 @@ import { audienceSyncToolDefinitions } from "./definitions/audience-syncs.js";
 import { dataExportToolDefinitions } from "./definitions/data-exports.js";
 import { galleryBrandRequestToolDefinitions } from "./definitions/gallery-brand-requests.js";
 import { galleryWatchlistToolDefinitions } from "./definitions/gallery-watchlist.js";
+import { scoringToolDefinitions } from "./definitions/lead-scoring.js";
 import { geofenceToolDefinitions } from "./definitions/geofences.js";
 import { inAppCampaignToolDefinitions } from "./definitions/in-app-campaigns.js";
 import { inAppPlacementToolDefinitions } from "./definitions/in-app-placements.js";
@@ -67,8 +68,11 @@ export const NICHE_TOOLSETS: readonly NicheToolsetDefinition[] = [
     id: "b2b_accounts",
     title: "B2B Customer Accounts",
     description:
-      "Company/account entities for B2B subscribers, memberships, account events, and org-ID grouping.",
-    toolNames: namesOf(b2bAccountToolDefinitions),
+      "Company/account entities for B2B subscribers, memberships, account events, org-ID grouping, and lead scoring.",
+    toolNames: namesOf([
+      ...b2bAccountToolDefinitions,
+      ...scoringToolDefinitions,
+    ]),
   },
   {
     id: "warehouse",

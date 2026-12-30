@@ -2,6 +2,7 @@ import { isRecord } from "./common-primitives.js";
 import { pollRespondentFilterHint } from "./descriptions.js";
 
 export const segmentOperatorsByField = {
+  leadScore: ["gte", "gt", "lte", "lt", "is", "is_not"],
   status: ["is", "is_not"],
   phone: [
     "is_not_empty",
@@ -75,6 +76,7 @@ export const segmentFilterItemSchema = {
     field: {
       type: "string",
       enum: [
+        "leadScore",
         "status",
         "phone",
         "phoneCountry",
@@ -849,6 +851,13 @@ export function getSegmentFilterValidationError(
     }
   }
 
+  if (
+    field === "leadScore" &&
+    (typeof value !== "string" ||
+      !/^[-]?\d+$/.test(value) ||
+      !Number.isSafeInteger(Number(value)))
+  )
+    return "leadScore requires a whole number as a string.";
   if (field === "event" && typeof value === "string") {
     const eventValueError = getSegmentEventValueValidationError(
       operator,

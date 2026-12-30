@@ -861,6 +861,8 @@ export const TRACKING_SETTINGS_UPDATE_FIELDS = [
   "emailContentStorageEnabled",
   "defaultAttributionWindowHours",
   "doubleOptInEnabled",
+  "blockedSignupDomains",
+  "blockedSignupCountries",
   "doubleOptInRedirectUrl",
   "autoUtmEnabled",
   "autoUtmSettings",
@@ -932,6 +934,22 @@ export function buildUpdateTrackingSettingsBody(
     throw new Error(
       "`defaultAttributionWindowHours` must be a whole number of hours between 1 and 720 when calling `update_tracking_settings`."
     );
+  }
+
+  for (const key of [
+    "blockedSignupDomains",
+    "blockedSignupCountries",
+  ] as const) {
+    const value = args[key];
+    if (
+      value !== undefined &&
+      (!Array.isArray(value) ||
+        value.some((entry) => typeof entry !== "string" || !entry.trim()))
+    ) {
+      throw new Error(
+        `${key} must be an array of nonempty strings. Pass [] to clear it.`
+      );
+    }
   }
 
   // doubleOptInRedirectUrl is nullable: null clears the redirect, keeping

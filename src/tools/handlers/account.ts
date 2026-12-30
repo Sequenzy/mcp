@@ -76,6 +76,60 @@ export async function handleAccountTools(
   let result: unknown;
 
   switch (name) {
+    case "discover_marketo_migration": {
+      const credential = requiredString(name, args, "credential");
+      result = await apiRequest(
+        "POST",
+        "/api/v1/migrations/marketo",
+        { credential },
+        args.companyId as string | undefined
+      );
+      break;
+    }
+    case "get_migration_run":
+    case "approve_migration_plan":
+    case "start_migration":
+    case "cancel_migration": {
+      const runId = requiredString(name, args, "runId");
+      if (!/^[a-zA-Z0-9_-]+$/.test(runId))
+        throw new Error("Invalid migration run ID");
+      const read = name === "get_migration_run";
+      if (!read && args.confirm !== true)
+        throw new Error("Explicit confirmation is required");
+      const path = {
+        get_migration_run: "",
+        approve_migration_plan: "/approve-plan",
+        start_migration: "/start",
+        cancel_migration: "/cancel",
+      }[name];
+      const { resourceIds, resourceOptions } = args;
+      const reviewedAt =
+        name === "approve_migration_plan" || name === "start_migration"
+          ? requiredString(name, args, "reviewedAt")
+          : undefined;
+      if (
+        name === "approve_migration_plan" &&
+        (!Array.isArray(resourceIds) ||
+          !resourceIds.length ||
+          !resourceIds.every((id) => typeof id === "string" && id.trim()))
+      )
+        throw new Error("Select at least one resource");
+      let body;
+      if (name === "approve_migration_plan")
+        body = {
+          reviewedAt,
+          resourceIds,
+          ...(resourceOptions !== undefined ? { resourceOptions } : {}),
+        };
+      if (name === "start_migration") body = { reviewedAt };
+      result = await apiRequest(
+        read ? "GET" : "POST",
+        `/api/v1/migrations/${runId}${path}`,
+        body,
+        args.companyId as string | undefined
+      );
+      break;
+    }
     case "get_account_usage": {
       const companyId = args.companyId as string | undefined;
       result = await apiRequest(

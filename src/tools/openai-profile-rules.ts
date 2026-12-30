@@ -35,6 +35,11 @@ export const OPENAI_EXCLUDED_TOOL_NAMES: ReadonlySet<string> = new Set([
   // Not yet submitted for OpenAI app review.
   "open_sequenzy",
   "send_campaign",
+  "get_migration_run",
+  "discover_marketo_migration",
+  "approve_migration_plan",
+  "start_migration",
+  "cancel_migration",
   "get_account_usage",
   "get_workspace_brief",
   "list_toolsets",
@@ -178,6 +183,7 @@ export const OPENAI_EXCLUDED_INPUT_PROPERTIES: Readonly<
 > = {
   create_sequence: new Set([
     "publicName",
+    "sequenceUnsubscribeRedirectUrl",
     "sendToNotSubscribed",
     "fieldName",
     "fieldOperator",
@@ -187,6 +193,7 @@ export const OPENAI_EXCLUDED_INPUT_PROPERTIES: Readonly<
   ]),
   update_sequence: new Set([
     "publicName",
+    "sequenceUnsubscribeRedirectUrl",
     "clearPublicName",
     "sendToNotSubscribed",
     "fieldName",
@@ -757,6 +764,11 @@ export const DATA_BEARING_FIELDS_BY_TOOL: Readonly<
   start_sequence_test_run: new Set(["customVariables"]),
   // B2B account tools return member identity fields (names, emails) under
   // these containers, so they get the same scanning as `subscriber`.
+  get_lead_scoring: new Set(["data"]),
+  list_lead_destinations: new Set(["data"]),
+  get_lead_score: new Set(["data"]),
+  list_lead_score_changes: new Set(["data"]),
+  update_lead_scoring: new Set(["data"]),
   list_accounts: new Set(["accounts"]),
   get_account_by_external_id: new Set(["account", "members"]),
   upsert_account: new Set(["account", "members", "name", "domain"]),

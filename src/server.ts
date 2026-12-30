@@ -296,3 +296,7 @@ export {
   type NicheToolsetName,
   type ToolsetVisibilityOptions,
 } from "./tools/toolsets.js";
+
+// Shared policy and presentation for the isolated, anonymous hosted servers.
+export { assertOpenAiInputPolicy } from "./tools/openai-profile.js";
+export { publicAppHtml } from "./public-app-html.generated.js";

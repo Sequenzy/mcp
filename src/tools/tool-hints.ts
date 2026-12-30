@@ -6,6 +6,7 @@ export type RequiredToolHints = Pick<
 >;
 
 export const READ_ONLY_TOOL_NAMES = new Set([
+  "get_migration_run",
   "get_sequence_definition",
   "get_sequence_draft",
   "list_sequence_drafts",
@@ -37,6 +38,7 @@ export const READ_ONLY_TOOL_NAMES = new Set([
   "get_integration",
   "get_integration_pixel",
   "get_attio_mapping",
+  "get_salesforce_settings",
   "list_web_tracking_keys",
   "get_web_tracking_key",
   "list_integration_capabilities",
@@ -66,6 +68,10 @@ export const READ_ONLY_TOOL_NAMES = new Set([
   "list_subscriber_notes",
   "list_subscriber_attributes",
   "search_subscribers",
+  "get_lead_scoring",
+  "list_lead_destinations",
+  "get_lead_score",
+  "list_lead_score_changes",
   "list_accounts",
   "get_account_by_external_id",
   "list_account_members",
@@ -151,6 +157,7 @@ export const READ_ONLY_TOOL_NAMES = new Set([
   "get_inbox_address",
   "list_conversations",
   "list_conversation_recipients",
+  "list_inboxes",
   "list_receiving_domains",
   "get_receiving_domain",
   "get_conversation",
@@ -198,6 +205,10 @@ export const READ_ONLY_TOOL_NAMES = new Set([
 ]);
 
 export const MUTATING_TOOL_NAMES = new Set([
+  "discover_marketo_migration",
+  "approve_migration_plan",
+  "start_migration",
+  "cancel_migration",
   "push_sequence_definition",
   "create_sequence_draft",
   "update_sequence_draft",
@@ -293,6 +304,7 @@ export const MUTATING_TOOL_NAMES = new Set([
   "stop_in_app_campaign",
   "duplicate_in_app_campaign",
   "resume_sending",
+  "update_lead_scoring",
   "update_sync_rules",
   "update_shopify_automation_settings",
   "connect_integration",
@@ -304,6 +316,7 @@ export const MUTATING_TOOL_NAMES = new Set([
   "activate_integration_pixel",
   "update_amplitude_settings",
   "update_attio_settings",
+  "update_salesforce_settings",
   "create_web_tracking_key",
   "update_web_tracking_key",
   "delete_web_tracking_key",
@@ -469,6 +482,8 @@ export const MUTATING_TOOL_NAMES = new Set([
   "update_conversation_status",
   "bulk_update_conversation_status",
   "bulk_update_conversation_spam",
+  "create_inbox",
+  "delete_inbox",
   "add_receiving_domain",
   "verify_receiving_domain",
   "remove_receiving_domain",
@@ -510,6 +525,8 @@ export const MUTATING_TOOL_NAMES = new Set([
 ]);
 
 export const OPEN_WORLD_TOOL_NAMES = new Set([
+  "discover_marketo_migration",
+  "start_migration",
   // Reads devices from OneSignal, Braze or Customer.io with the stored key.
   "start_push_import",
   "push_sequence_definition",
@@ -590,6 +607,7 @@ export const OPEN_WORLD_TOOL_NAMES = new Set([
   // Enabling sync resumes background imports that call the provider and add
   // contacts, like sync_integration.
   "set_integration_sync_enabled",
+  "update_lead_scoring",
   "update_sync_rules",
   "update_shopify_automation_settings",
   "set_integration_list_targeting",
@@ -744,8 +762,10 @@ export const OPEN_WORLD_TOOL_NAMES = new Set([
   "update_ab_test",
   // Both talk to Attio in the request: the people-list catalog is live, not stored.
   "get_attio_mapping",
+  "get_salesforce_settings",
   "update_amplitude_settings",
   "update_attio_settings",
+  "update_salesforce_settings",
   "enable_sequence",
   "resume_sequence_enrollments",
   // Releases contacts onto a live step, so the sequence starts sending to them
@@ -819,6 +839,7 @@ export const OPEN_WORLD_TOOL_NAMES = new Set([
  * through optional parameters.
  */
 export const ADDITIVE_TOOL_NAMES = new Set([
+  "discover_marketo_migration",
   // Creating a draft never mutates the live sequence.
   "create_sequence_draft",
   // Create or extend a draft push import; nothing is imported until start.
@@ -885,6 +906,7 @@ export const ADDITIVE_TOOL_NAMES = new Set([
   // Both insert a draft in-app campaign; nothing is shown until it launches.
   "create_in_app_campaign",
   "duplicate_in_app_campaign",
+  "create_inbox",
   "create_webhook",
   "create_geofence",
   // A new placement serves nothing until a step targets it.
@@ -895,6 +917,9 @@ export const ADDITIVE_TOOL_NAMES = new Set([
 ]);
 
 export const DESTRUCTIVE_TOOL_NAMES = new Set([
+  "approve_migration_plan",
+  "start_migration",
+  "cancel_migration",
   // Writes devices and contacts in bulk; canceling deletes staged rows.
   "start_push_import",
   "cancel_push_import",
@@ -906,6 +931,8 @@ export const DESTRUCTIVE_TOOL_NAMES = new Set([
   "disconnect_integration",
   // Links and images in emails already sent through the removed domain stop working.
   "remove_tracking_domain",
+  // New mail to the address is dropped.
+  "delete_inbox",
   // All mail to the domain stops, including replies to emails already sent.
   "remove_receiving_domain",
   "remove_sending_domain",
@@ -1020,6 +1047,7 @@ export const DESTRUCTIVE_TOOL_NAMES = new Set([
   "select_ab_test_winner",
   "update_company",
   "update_shopify_automation_settings",
+  "update_lead_scoring",
   "update_sync_rules",
   "update_email_design_system",
   "update_api_key",
@@ -1031,6 +1059,7 @@ export const DESTRUCTIVE_TOOL_NAMES = new Set([
   "activate_integration_pixel",
   "update_amplitude_settings",
   "update_attio_settings",
+  "update_salesforce_settings",
   "update_subscriber",
   "upsert_products",
   "attach_product_file",

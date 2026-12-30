@@ -22,6 +22,7 @@ import { savedFormToolDefinitions } from "./forms.js";
 import { galleryBrandRequestToolDefinitions } from "./gallery-brand-requests.js";
 import { galleryExampleToolDefinitions } from "./gallery-examples.js";
 import { galleryWatchlistToolDefinitions } from "./gallery-watchlist.js";
+import { scoringToolDefinitions } from "./lead-scoring.js";
 import { geofenceToolDefinitions } from "./geofences.js";
 import { imageAssetToolDefinitions } from "./image-assets.js";
 import { inAppCampaignToolDefinitions } from "./in-app-campaigns.js";
@@ -110,6 +111,7 @@ export const toolDefinitions: Tool[] = [
   ...webTrackingToolDefinitions,
   ...webhookToolDefinitions,
   ...inboundWebhookToolDefinitions,
+  ...scoringToolDefinitions,
   ...geofenceToolDefinitions,
   ...dataExportToolDefinitions,
   ...warehouseToolDefinitions,

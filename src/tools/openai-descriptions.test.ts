@@ -12,6 +12,14 @@ function description(tools: typeof openAiTools, name: string): string {
 }
 
 describe("OpenAI tool descriptions", () => {
+  it("keeps qualification risks and safe scoring defaults visible", () => {
+    const scoring = description(openAiTools, "update_lead_scoring");
+    expect(scoring).toContain("after approval");
+    expect(scoring).toContain("Sequences can message customers");
+    expect(scoring).toContain("Set unused destinations to null");
+    expect(scoring).toContain("sales alerts");
+  });
+
   it("never point the model at enabling tools on a connector", () => {
     expect(
       openAiTools

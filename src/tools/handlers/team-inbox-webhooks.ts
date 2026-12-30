@@ -362,6 +362,46 @@ export async function handleTeamInboxWebhookTools(
       break;
     }
 
+    case "list_inboxes": {
+      result = await apiRequest(
+        "GET",
+        "/api/v1/conversations/inboxes",
+        undefined,
+        args.companyId as string | undefined
+      );
+      break;
+    }
+
+    case "create_inbox": {
+      const domain = args.domain;
+      if (domain !== undefined && typeof domain !== "string") {
+        throw new Error(
+          "`domain` must be a string when calling `create_inbox`."
+        );
+      }
+      result = await apiRequest(
+        "POST",
+        "/api/v1/conversations/inboxes",
+        {
+          name: requiredString("create_inbox", args, "name"),
+          ...(domain ? { domain } : {}),
+        },
+        args.companyId as string | undefined
+      );
+      break;
+    }
+
+    case "delete_inbox": {
+      const inbox = requiredString("delete_inbox", args, "inbox");
+      result = await apiRequest(
+        "DELETE",
+        `/api/v1/conversations/inboxes/${encodeURIComponent(inbox)}`,
+        undefined,
+        args.companyId as string | undefined
+      );
+      break;
+    }
+
     case "mark_conversation_unread": {
       const companyId = args.companyId as string | undefined;
       const conversationId = requiredString(

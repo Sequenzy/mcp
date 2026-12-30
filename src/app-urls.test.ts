@@ -16,6 +16,9 @@ describe("buildSequenzyAppUrls", () => {
       "https://app.example.com/"
     );
 
+    expect(appUrls.settingsUrls["lead-scoring"]).toBe(
+      "https://app.example.com/dashboard/company/comp_123/settings?tab=lead-scoring"
+    );
     expect(appUrls.urls.campaign).toBe(
       "https://app.example.com/dashboard/company/comp_123/campaign/camp_123"
     );

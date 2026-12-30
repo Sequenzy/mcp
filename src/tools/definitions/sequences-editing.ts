@@ -59,6 +59,11 @@ export const sequenceEditingToolDefinitions: Tool[] = [
           description:
             "Whether subscribers may cancel their own active enrollment.",
         },
+        sequenceUnsubscribeRedirectUrl: {
+          type: ["string", "null"],
+          description:
+            "HTTPS page after a confirmed sequence-only unsubscribe. Omit to keep the value on update. Null or blank restores Sequenzy's confirmation. For the link position, set sequenceUnsubscribePlacement on footer blocks to above or inline (default).",
+        },
         showSequenceUnsubscribeLink: {
           type: "boolean",
           description:

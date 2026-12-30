@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        --line: color-mix(in srgb,currentColor 16%,transparent);
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        padding: 12px;
+        overflow-wrap: anywhere;
+      }
+      article,
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      article {
+        padding: 14px 0;
+      }
+      article + article {
+        border-top: 1px solid var(--line);
+      }
+      article:first-child {
+        padding-top: 0;
+      }
+      article:last-child {
+        padding-bottom: 0;
+      }
+      img {
+        width: 26%;
+        max-width: 118px;
+        height: 130px;
+        object-fit: cover;
+        object-position: top;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+      }
+      small,
+      p {
+        opacity: 0.76;
+      }
+      small {
+        font-weight: 600;
+      }
+      h2 {
+        font-size: 16px;
+        line-height: 1.3;
+        margin: 3px 0 6px;
+      }
+      p {
+        margin: 0 0 8px;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      a,
+      button {
+        color: inherit;
+        font: 600 13px system-ui;
+        cursor: pointer;
+        text-underline-offset: 3px;
+      }
+      button,
+      header a {
+        padding: 8px 11px;
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+      }
+      header {
+        margin: 12px 0;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      main > p {
+        display: block;
+      }
+      header a {
+        margin-left: auto;
+        background: CanvasText;
+        color: Canvas;
+        text-decoration: none;
+      }
+      button:hover,
+      a:hover {
+        opacity: 0.72;
+      }
+      .remix {
+        margin-top: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .remix div {
+        width: 100%;
+      }
+      .editor {
+        padding: 14px;
+        margin-bottom: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .editor label,
+      .remix small {
+        display: block;
+        margin-bottom: 10px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .editor small {
+        display: block;
+        margin-top: 8px;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+      input,
+      textarea {
+        background: Canvas;
+        color: CanvasText;
+        font: inherit;
+        font-weight: 400;
+        margin-top: 4px;
+      }
+      .editor input {
+        height: 38px;
+      }
+      .editor textarea {
+        height: 78px;
+      }
+      input,
+      textarea {
+        box-sizing: border-box;
+        width: 100%;
+        height: 110px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px;
+      }
+      main > small {
+        display: block;
+        font-size: 12px;
+        font-weight: 400;
+        margin-top: 10px;
+      }
+      section {
+        padding: 8px 0;
+      }
+      section + section {
+        border-top: 1px solid var(--line);
+      }
+      .inbox {
+        max-width: 320px;
+        margin-bottom: 6px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .inbox > * {
+        display: block;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      .inbox span {
+        opacity: 0.76;
+      }
+      iframe {
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        height: 460px;
+        margin: auto;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: white;
+        color-scheme: light;
+      }
+      iframe.mobile {
+        max-width: 360px;
+      }
+      @media (max-width: 380px) {
+        header .resize {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main aria-live="polite"></main>
+    <script>
+      /* APP_SCRIPT */
+    </script>
+  </body>
+</html>

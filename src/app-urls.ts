@@ -12,6 +12,7 @@ export const settingsTabs = [
   "tags",
   "labels",
   "goals",
+  "lead-scoring",
   "sync-rules",
   "api-keys",
   "widgets",

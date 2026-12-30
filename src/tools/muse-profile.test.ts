@@ -473,6 +473,18 @@ describe("Claude MCP profile", () => {
     expect(defaultOnlyWithoutEnum).toEqual([]);
   });
 
+  it("says how a new inbox gets its address, and leaves deletion out", () => {
+    const createInbox = claudeTools.find(
+      (tool) => tool.name === "create_inbox"
+    );
+    expect(createInbox?.description).toContain("random ending");
+    expect(JSON.stringify(createInbox?.inputSchema)).toContain(
+      "oldest verified receiving domain"
+    );
+    expect(createInbox?.inputSchema.required).toEqual(["name"]);
+    expect(claudeTools.map((tool) => tool.name)).not.toContain("delete_inbox");
+  });
+
   it("refuses tools that are not on the Claude surface", async () => {
     const result = await handleToolCall(
       "create_api_key",

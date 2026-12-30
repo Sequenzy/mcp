@@ -379,6 +379,22 @@ function buildOpenAiToolProfile(
   }
 
   const descriptionOverrides: Readonly<Record<string, string>> = {
+    get_integration_guide:
+      "Get code examples for transactional email, signup forms, custom event tracking (payments come from integrations), or commerce. Protected server-side work needs a Sequenzy API key, passed as apiKey: process.env.SEQUENZY_API_KEY.",
+    trigger_subscriber_events:
+      "Record one subscriber's custom events in order and apply sync rules. Partial failures can leave earlier events recorded, so retry with the same eventIds.",
+    trigger_account_event:
+      "Record an account event and deliver to owners (default, falls back to admins), admins (includes owners), all members or none (timeline only).",
+    update_lead_scoring:
+      "Replace the model after approval. Re-read if stale. Sequences can message customers. Set unused destinations to null.",
+    schedule_campaign:
+      "Schedule a draft or replace its schedule (once or weekly/monthly via recurringInterval). A repeat call cannot send the campaign twice. Fix validation errors before retrying. For waiting_approval, report the safety review and poll get_campaign for scheduled, waiting_reply (owner must answer in dashboard chat) or rejected (see rejectionComment) instead of scheduling again.",
+    edit_sequence_emails:
+      "Edit sequence emails with AI. After a timeout, read get_sequence before retrying because edits may already be saved.",
+    set_sequence_recurring_enrollment:
+      "Re-enroll an audience in a manual sequence daily, on selected weekdays or on monthly dates (1-31 and/or last day) in an IANA timezone.",
+    preview_template_from_example:
+      "Preview a gallery email rewritten for this company as subject, previewText and HTML without saving the email. First AI generation saves inferred email design direction.",
     // Gallery emails come from Sequenzy signing up to a brand's public list.
     request_gallery_brand:
       "Suggest a brand domain for Sequenzy's public email gallery as a design reference. Sequenzy reviews suggestions and, if added, signs up to the brand's public mailing list like any reader. Up to 50 requests; cannot suggest your own website.",

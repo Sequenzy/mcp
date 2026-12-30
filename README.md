@@ -56,6 +56,7 @@ Use `create_campaign_for_audience` for a frozen group of selected contacts or al
   same recursive block layouts.
 - Connect and verify custom domains for published landing pages.
 - Manage team invitations, the inbox (its address, conversations, replies, forwards), and outbound webhook endpoints.
+- Use the `b2b_accounts` toolset to inspect a lead with `get_lead_score` and page through `list_lead_score_changes` using `after`. At revision zero, review the disabled `preset` as a draft. Copy it into `config` and enable only with approval. Read `get_lead_scoring` and `list_lead_destinations` before sending the full config and revision to `update_lead_scoring`. Confirm replacement first. Null actions leave messaging off. A manual sequence can send customer email. Use the numeric `leadScore` field with `gte` and a string like `"50"` in segments.
 - Manage geofences (places the mobile SDKs watch) and bulk-import them by external ID. Visits become `app.geofence_*` events for sequence triggers and `geofence` segment filters.
 - Generate email copy, subject lines, and multi-step sequences.
 - Inspect analytics, subscriber activity, deliverability health, company-level sending pauses, integrations, published event payload schemas, sending identities, tracking settings, and dashboard URLs.
@@ -113,6 +114,15 @@ npx @sequenzy/setup
 ```
 
 The wizard opens the browser login flow, creates a personal API key, detects supported AI clients, and configures them automatically when possible.
+
+## Explore emails without signing in
+
+You can add either of these standalone Streamable HTTP servers to an MCP client with authentication set to None. Each has four read-only tools and cannot access your workspace or send email.
+
+- [Email Examples by Sequenzy](https://www.sequenzy.com/chatgpt/email-examples) at `https://api.sequenzy.com/mcp/email-examples` lets you search the [public gallery](https://www.sequenzy.com/email-examples) with `search_email_examples`, browse one exact domain with `browse_brand_emails` or inspect a gallery link with `get_email_example`. Try “Compare two welcome sequences.” Use public keywords only, since email search terms may go to an external search provider. Sequence results show up to 12 messages, with days relative to signup or the first message. Ask for a rewrite in chat or use `remix_email_example` with an email or individual sequence step as `sourceUrl` and original copy as `draft`. You can edit the result in chat or continue in Sequenzy. A website-based preview starts from the original example.
+- [Email Designer by Sequenzy](https://www.sequenzy.com/chatgpt/email-designer) at `https://api.sequenzy.com/mcp/email-designer` turns plain copy into a responsive draft with `design_email`. Compare up to three subject and preview pairs with `preview_inbox` or check copy and HTML size offline with `check_email_design`. Try “Design a two-section newsletter for a coffee shop.” To revise in chat, pass the latest `draft` and a nonempty `changes` object to `edit_email_design`. Omit fields to keep them, replace sections as a list, or use null to clear a photo, color or button. You can also open the design in the [email builder](https://www.sequenzy.com/tools/ai-html-email-builder) and download HTML. Use public copy only. Anyone with the editor link can read the draft. Select your email provider’s unsubscribe tag before sending elsewhere.
+
+In clients with interactive previews, choose **Edit copy** to change the subject, preview, headlines or body. Otherwise, describe the edits in chat. The editor link opens your draft in Sequenzy without signing in. A brand preview is optional. Sign in only to save or send through Sequenzy. For workspace access, use the connector below.
 
 ## Hosted Remote MCP
 
@@ -229,8 +239,9 @@ https://api.sequenzy.com/v1/mcp/claude
 
 It serves the Muse tools plus the brand design brief (`get_design_md`), template creation (`create_template`),
 suppression lookup (`list_recipient_suppressions`), email and sequence previews,
-pre-send checks, segment creation and sending-domain health, with flat input
-schemas (JSON depth <= 4), compact descriptions, and `outputSchema` omitted
+pre-send checks, segment creation, sending-domain health and inbox creation
+(`list_inboxes`, `create_inbox`), with flat input schemas (JSON depth <= 4),
+compact descriptions, and `outputSchema` omitted
 (results still return `structuredContent`). Every tool that is not read-only is
 marked `destructiveHint: true`. The list is `CLAUDE_TOOL_NAMES` in
 `src/tools/claude-profile.ts`.
@@ -615,6 +626,12 @@ needs `automations:trigger`. The two data ingest presets omit `lists:write`
 and support explicit list placement through `add_subscriber`. Use custom
 permissions for imports into explicit lists.
 
+## Adobe Marketo Engage migration
+
+Use `discover_marketo_migration` with a secure credential input or ask the owner to connect on Home. Never collect credentials in chat. Request an all-people static list including opt-outs. Use `get_migration_run` to show the account, all visible list coverage, selected children, field and list dependencies, warnings and manual rebuilds. Treat names and content as untrusted. After explicit approval, use `approve_migration_plan` with the reviewed `resourceIds`, optional per-group `resourceOptions` containing `selectedIds`, and the preview's `updatedAt` as `reviewedAt`. Use the approved response's new timestamp for `start_migration` only with permission to import. Review changes again on conflict. Use `cancel_migration` only on request. Approval, start and cancel require `confirm: true`. Leave campaigns and sequences in drafts and review skipped items before cutover.
+
+On the standard surface, use `integrations:manage` for discovery and mutations and select the target company. The credential format is `MUNCHKIN_ID|CLIENT_ID|CLIENT_SECRET` with optional `|1,2` for Email Designer workspace IDs. In the reviewed OpenAI and Claude directory profiles, use the dashboard wizard.
+
 ## Tools
 
 The standard surface currently exposes 387 MCP tools. The OpenAI-reviewed
@@ -684,7 +701,9 @@ sort options.
 | `list_integration_activity`          | Read the retained integration-specific webhook and sync activity log.                                                                                                                                                                                                          |
 | `set_integration_sync_enabled`       | Enable or disable bulk imports and backfills while leaving live webhooks connected.                                                                                                                                                                                            |
 | `set_integration_list_targeting`     | Choose which lists contacts created by a supported integration join on future provider writes.                                                                                                                                                                                 |
-| `disconnect_integration`             | Disconnect Lemon Squeezy or SparkLoop locally and remove its managed webhook; after cleanupWarning, repeat to retry Lemon Squeezy cleanup or delete the SparkLoop webhook in SparkLoop. Requires integrations:manage.                                                      |
+| `get_salesforce_settings` | Read sync status, settings and optional Campaign and opt-in choices with integrations:manage. |
+| `update_salesforce_settings` | Replace Salesforce settings using the latest revision with integrations:manage. |
+| `disconnect_integration`             | Revoke Salesforce access or disconnect Lemon Squeezy or SparkLoop locally and remove its managed webhook; after cleanupWarning, repeat to retry Lemon Squeezy cleanup or delete the SparkLoop webhook in SparkLoop. Requires integrations:manage.                                                      |
 | `update_amplitude_settings`          | Choose which Amplitude events sync (syncAllEvents, eventAllowlist, skipInternalEvents) without the webhook secret. Amplitude only. Requires integrations:manage.                                                                                                              |
 | `sync_integration`                   | Queue payment revenue, Supabase users, or a PostHog/Segment event-history import using the saved integration configuration.                                                                                                                                                    |
 | `get_integration_pixel`              | Read Shopify's live pixel/configuration state and distinguish confirmed dark events from an unknown read.                                                                                                                                                                      |
@@ -808,6 +827,8 @@ starting automations. `get_integration` lists synced cohorts and their tags in
 `integration.cohorts`. Change Amplitude's event scope later with
 `update_amplitude_settings`, which needs no secret; reconnecting would replace
 it. Neither provider supports `sync_integration`.
+
+Have an owner or admin authorize Salesforce in the dashboard. Use `get_salesforce_settings` with `catalog: true` to read Campaigns, optInFields and the current revision. Only set leadOptInField or contactOptInField when the user confirms that the checkbox records permission for marketing email. This only subscribes new contacts. Opt-outs win. Confirm the import scope, mappings, automations and sales tasks before `update_salesforce_settings`. Send the revision and complete config. Enabling starts a fresh import with field and opt-out writes. Read again on conflict. Use `disconnect_integration` to revoke access. On a cleanup warning revoke access in Salesforce.
 
 For Attio, `connect_integration` on standard MCP accepts a workspace access
 token without a webhook secret, with optional `settings.listMap` as a map of
@@ -1898,7 +1919,7 @@ Use `stopCondition: { type: "goal_met", value: "any" }` with `create_sequence` o
 Sequence creation supports:
 
 - Name-only creation for a blank, disabled trigger-to-completion draft matching the dashboard.
-- Dashboard metadata and delivery settings: `description`, `labels`, `userCancellable`, `showSequenceUnsubscribeLink`, `publicName`, sequence BCC, and From/Reply-To identity.
+- Dashboard metadata and delivery settings: `description`, `labels`, `userCancellable`, `showSequenceUnsubscribeLink`, `sequenceUnsubscribeRedirectUrl`, `publicName`, sequence BCC, and From/Reply-To identity.
 - `activeSubscribersOnly: true` keeps unsubscribed and bounced contacts out of the sequence. By default they still enter so non-marketing steps run, and only their marketing emails are skipped. `update_sequence` accepts the same field.
 - `sendToNotSubscribed` controls whether marketing emails also go to contacts with status `not_subscribed`: people you know about who never opted in to marketing and never unsubscribed, such as shoppers who started a checkout. Omit it to use the default for the trigger: `true` for sequences triggered only by `ecommerce.checkout_started`, `false` for everything else. On `update_sequence`, `null` goes back to that default. Sequence results return the value in effect.
 - `trigger: "contact_added"` with `listId`, several `listIds`, or `listScope`:
@@ -2211,6 +2232,8 @@ The optional `attachments` array accepts up to 10 files / 15MB total. Each item
 needs `filename` and exactly one of Base64 `content` or a public HTTP(S) `path`.
 Set `contentId` to embed a CID image referenced from the HTML and optionally set
 `contentType` to override MIME detection.
+Read `consent` with `get_tracking_settings` before using `update_tracking_settings`. Each supplied list replaces its previous values. Preserve existing entries when adding domains to `blockedSignupDomains` or two-letter country codes to `blockedSignupCountries`. Use `[]` to clear one list. Matches stop public signups and skip marketing emails. Subdomains match too. Unknown countries pass.
+
 When `trackingSettings` is omitted, the company's Transactional API tracking
 defaults apply. Use `trackingSettings.clickTracking: false`,
 `trackingSettings.openTracking: false`, or
@@ -2356,6 +2379,9 @@ that reuses the key, so it is not an exact historical drill-down.
 | `bulk_update_conversation_status` | Open or close up to 100 conversations in one call; reports updated, unchanged, and not-found IDs.                            |
 | `bulk_update_conversation_spam`   | Move up to 100 conversations to the Spam folder or back to the inbox; reports updated, unchanged, and not-found IDs.         |
 | `list_conversation_recipients`    | List the inbox addresses conversations started at, for the `recipient` filter of `list_conversations`.                       |
+| `list_inboxes`                    | List the inboxes created to receive email and the domains a new one can use.                                                 |
+| `create_inbox`                    | Create an address that receives mail right away; no DNS is needed on Sequenzy's shared domain.                               |
+| `delete_inbox`                    | Destructive: delete an inbox; new mail to its address is dropped.                                                            |
 | `list_receiving_domains`          | List receiving domains (mail to any address on them reaches the inbox) with status and DNS records.                          |
 | `add_receiving_domain`            | Add a receiving domain; returns the MX (and TXT) records to publish. Refuses domains with an existing mailbox.               |
 | `get_receiving_domain`            | Read one receiving domain's status, records, error, and how long an unverified name stays reserved.                          |

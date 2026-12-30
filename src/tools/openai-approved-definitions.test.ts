@@ -73,6 +73,7 @@ describe("OpenAI-approved tool definitions", () => {
   it("keeps create_sequence and update_sequence on their approved OpenAI fields", () => {
     const heldFields = [
       "publicName",
+      "sequenceUnsubscribeRedirectUrl",
       "sendToNotSubscribed",
       "fieldName",
       "fieldOperator",

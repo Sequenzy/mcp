@@ -356,20 +356,20 @@ export const OPENAI_JUSTIFICATIONS_PART_1: Readonly<
   },
   get_tracking_settings: {
     readOnly:
-      "Reads the company's tracking, attribution, UTM, reply-tracking and double opt-in settings plus stored tracking-domain status; nothing is written.",
+      "Reads the company's tracking, attribution, UTM, reply-tracking, signup blocklists and double opt-in settings plus stored tracking-domain status; nothing is written.",
     destructive: "Not destructive: it is a read of stored settings.",
     openWorld:
       "Not open-world: it returns data from the company's Sequenzy record and does not query DNS or any provider.",
   },
   update_tracking_settings: {
     readOnly:
-      "Writes the company's open/click/unsubscribe tracking, bot filtering, attribution window, auto-UTM, content storage and double opt-in settings (PATCH /tracking-settings).",
+      "Writes the company's open/click/unsubscribe tracking, bot filtering, attribution window, auto-UTM, content storage, signup blocklists and double opt-in settings (PATCH /tracking-settings).",
     destructive:
       "Destructive: provided fields overwrite current settings with no history, and every email sent afterwards follows the new values (links, tracking pixels, UTM tags); already-sent emails keep their links. At least one field is required.",
     openWorld:
       "Open-world: the settings change the links and tracking in live emails recipients receive, and turning on double opt-in makes new contacts receive a confirmation email before they are subscribed.",
     effects:
-      "Turning on double opt-in makes new contacts receive a confirmation email before they are subscribed.",
+      "Double opt-in emails new contacts for confirmation. Blocklists prevent public signups and marketing delivery.",
   },
   get_notification_preferences: {
     readOnly:
@@ -473,11 +473,11 @@ export const OPENAI_JUSTIFICATIONS_PART_1: Readonly<
   },
   disconnect_integration: {
     readOnly:
-      "Writes state: it marks a Lemon Squeezy integration inactive, revokes its installation and deletes its managed webhook at Lemon Squeezy.",
+      "Stops the selected Salesforce, Lemon Squeezy or SparkLoop integration and clears managed access.",
     destructive:
-      "Destructive: live ingestion and sync stop immediately and the managed provider webhook is deleted, so events during the gap are not received; reconnecting is needed to resume. Manual webhooks remain; other providers are refused. Owner/admin and integrations:manage required.",
+      "Live sync stops immediately. Reconnection is required to resume. Requires owner or admin access and integrations:manage.",
     openWorld:
-      "Open-world: it calls the Lemon Squeezy API with the stored credentials to delete the managed webhook on the customer's store.",
+      "Requests Salesforce grant revocation or deletes the managed webhook at Lemon Squeezy or SparkLoop. Manual webhooks remain.",
   },
   get_integration: {
     readOnly:
@@ -557,6 +557,21 @@ export const OPENAI_JUSTIFICATIONS_PART_1: Readonly<
       "Open-world: the background job calls the external provider's API (Stripe, Supabase, PostHog, Segment and others) with the stored credentials.",
     effects:
       "Synced provider data replaces subscribers' previously synced attribute and revenue values.",
+  },
+  get_salesforce_settings: {
+    readOnly:
+      "Reads sync settings and optional Campaign and opt-in field choices.",
+    destructive: "The read does not modify contacts or mappings.",
+    openWorld:
+      "The catalog option calls Salesforce with the stored authorization.",
+  },
+  update_salesforce_settings: {
+    readOnly:
+      "Replaces Salesforce sync settings and can start or pause imports.",
+    destructive:
+      "The replacement can remove mappings and affect CRM records and subscriber consent.",
+    openWorld:
+      "The worker writes opt-outs, designated fields, Campaign membership and Tasks to Salesforce.",
   },
   get_attio_mapping: {
     readOnly:

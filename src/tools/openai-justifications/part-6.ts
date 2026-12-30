@@ -136,6 +136,29 @@ export const OPENAI_JUSTIFICATIONS_PART_6: Readonly<
     openWorld:
       "Queries the company's own conversations in Sequenzy; no external lookup or email is involved.",
   },
+  list_inboxes: {
+    readOnly:
+      "Returns the inboxes the company created and the domains a new one can use, via GET; nothing is written.",
+    destructive: "Read-only listing; no inbox or conversation is changed.",
+    openWorld:
+      "Reads the company's own inbox records in Sequenzy; no DNS lookup, email or external call is made.",
+  },
+  create_inbox: {
+    readOnly:
+      "Inserts an inbox row, or restores a deleted one, so mail to its address is listed under it; it is a write.",
+    destructive:
+      "Adds an address without changing or removing any other inbox, conversation or setting. It can be undone with delete_inbox.",
+    openWorld:
+      "Creates the record in Sequenzy only, on a domain that already receives mail; no email is sent and no outside service is called.",
+  },
+  delete_inbox: {
+    readOnly:
+      "Marks the inbox deleted so new mail to its address is dropped; it is a write.",
+    destructive:
+      "Mail sent to the address afterwards is lost, and an address on Sequenzy's shared domain cannot be created again. Conversations already received stay. The description requires user confirmation.",
+    openWorld:
+      "Changes only the company's own inbox record in Sequenzy; nobody is notified and no outside service is called.",
+  },
   mark_conversation_read: {
     readOnly:
       "Sets isRead, readAt and readBy on every unread inbound message and clears the conversation's hasUnread flag.",

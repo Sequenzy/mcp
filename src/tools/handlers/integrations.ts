@@ -334,6 +334,32 @@ export async function handleIntegrationTools(
       break;
     }
 
+    case "get_salesforce_settings":
+    case "update_salesforce_settings": {
+      const id = requiredString(name, args, "integrationId");
+      const write = name === "update_salesforce_settings";
+      const path = `/api/v1/integrations/${encodeURIComponent(id)}/salesforce`;
+      const body = write
+        ? {
+            revision: requiredString(name, args, "revision"),
+            config: args.config,
+          }
+        : undefined;
+      if (
+        write &&
+        (!args.config ||
+          typeof args.config !== "object" ||
+          Array.isArray(args.config))
+      )
+        throw new Error("Provide the complete Salesforce config.");
+      result = await apiRequest(
+        write ? "PATCH" : "GET",
+        path + (!write && args.catalog === true ? "?catalog=true" : ""),
+        body,
+        companyId
+      );
+      break;
+    }
     case "get_attio_mapping": {
       const integrationId = requiredString(
         "get_attio_mapping",

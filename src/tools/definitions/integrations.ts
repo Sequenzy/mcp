@@ -12,13 +12,13 @@ export const integrationToolDefinitions: Tool[] = [
   {
     name: "disconnect_integration",
     description:
-      "Disconnect a Lemon Squeezy or SparkLoop integration and stop live ingestion and sync. Deletes only the managed provider webhook; manual webhooks remain. Local disconnection succeeds even if provider cleanup fails: inspect cleanupWarning. Repeating the call retries Lemon Squeezy cleanup; for SparkLoop, delete the leftover webhook in SparkLoop. Other providers require the dashboard. Requires integrations:manage and owner/admin access.",
+      "Disconnect a Salesforce, Lemon Squeezy or SparkLoop integration and stop live ingestion and sync. Revokes Salesforce access or removes the managed provider webhook; manual webhooks remain. Local disconnection succeeds even if provider cleanup fails: inspect cleanupWarning. Repeating the call retries Lemon Squeezy cleanup; for SparkLoop, delete the leftover webhook in SparkLoop. Other providers require the dashboard. Requires integrations:manage and owner/admin access.",
     inputSchema: {
       type: "object",
       properties: {
         integrationId: {
           type: "string",
-          description: "Lemon Squeezy or SparkLoop integration ID.",
+          description: "Salesforce, Lemon Squeezy or SparkLoop integration ID.",
         },
         companyId: {
           type: "string",
@@ -257,7 +257,7 @@ export const integrationToolDefinitions: Tool[] = [
   {
     name: "set_integration_sync_enabled",
     description:
-      "Turn a supported integration's future bulk imports and backfills on or off. THIS DOES NOT STOP AN INTEGRATION CREATING CONTACTS: disabling sync only pauses full imports and backfills, while the provider's live webhook keeps writing every new signup or customer as it happens. To change where those contacts land, use set_integration_list_targeting; to stop them arriving at all, use disconnect_integration for Lemon Squeezy or SparkLoop, or disconnect from the dashboard for other providers. Check get_integration.availableActions first; providers without enable_sync or disable_sync are dashboard-managed. Disabling keeps the connection, credentials, and live webhook delivery active, and requires any in-flight sync to finish first. It does not disconnect the integration. Idempotent: setting the current state succeeds with `changed: false`. Requires an API key with the `integrations:manage` scope, which agent-safe keys deliberately do not carry - without it, report the dashboard path (Settings -> Integrations) instead of retrying.",
+      "Turn a supported integration's future bulk imports and backfills on or off. THIS DOES NOT STOP AN INTEGRATION CREATING CONTACTS: disabling sync only pauses full imports and backfills, while the provider's live webhook keeps writing every new signup or customer as it happens. To change where those contacts land, use set_integration_list_targeting; to stop them arriving at all, use disconnect_integration for Salesforce, Lemon Squeezy or SparkLoop, or disconnect from the dashboard for other providers. Check get_integration.availableActions first; providers without enable_sync or disable_sync are dashboard-managed. Disabling keeps the connection, credentials, and live webhook delivery active, and requires any in-flight sync to finish first. It does not disconnect the integration. Idempotent: setting the current state succeeds with `changed: false`. Requires an API key with the `integrations:manage` scope, which agent-safe keys deliberately do not carry - without it, report the dashboard path (Settings -> Integrations) instead of retrying.",
     inputSchema: {
       type: "object",
       properties: {
@@ -364,6 +364,127 @@ export const integrationToolDefinitions: Tool[] = [
         },
       },
       required: ["integrationId"],
+    },
+  },
+  {
+    name: "get_salesforce_settings",
+    description:
+      "Read Salesforce settings, revision and progress. Use catalog for Campaigns and opt-in fields. Requires dashboard authorization and integrations:manage.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description: "Company ID.",
+        },
+        integrationId: {
+          type: "string",
+          description: "Integration ID.",
+        },
+        catalog: {
+          type: "boolean",
+          description: "Include Campaigns and checkboxes.",
+        },
+      },
+      required: ["integrationId"],
+    },
+  },
+  {
+    name: "update_salesforce_settings",
+    description:
+      "Replace Salesforce settings after confirming scope, permission sources and writes. Enabling imports now. Omitted options reset. Needs integrations:manage. Reread on conflict.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: {
+          type: "string",
+          description: "Company ID.",
+        },
+        integrationId: {
+          type: "string",
+          description: "Integration ID.",
+        },
+        revision: {
+          type: "string",
+          description: "From get_salesforce_settings.",
+        },
+        config: {
+          type: "object",
+          description: "Set enabled=false to pause.",
+          additionalProperties: false,
+          required: ["enabled", "scope"],
+          properties: {
+            enabled: {
+              type: "boolean",
+              description: "Run recurring reconciliation.",
+            },
+            scope: {
+              type: "string",
+              enum: ["leads", "contacts", "both"],
+              description: "Which Salesforce records to import.",
+            },
+            campaignId: {
+              type: ["string", "null"],
+              description: "Campaign ID. Omit or null to clear.",
+            },
+            membersOnly: {
+              type: "boolean",
+              description: "Limit import to the selected Campaign.",
+            },
+            campaignWrites: {
+              type: "boolean",
+              description: "Apply sf_campaign_request changes.",
+            },
+            leadOptInField: {
+              type: ["string", "null"],
+              description: "Confirmed opt-in checkbox for new Leads.",
+            },
+            contactOptInField: {
+              type: ["string", "null"],
+              description: "Confirmed opt-in checkbox for new Contacts.",
+            },
+            stageEvents: {
+              type: "boolean",
+              description: "Emit stage changes for active contacts.",
+            },
+            clickTasks: {
+              type: "boolean",
+              description: "Create owner Tasks for new campaign clicks.",
+            },
+            mappings: {
+              type: "array",
+              maxItems: 20,
+              description: "Complete field mappings. Use [] to clear.",
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["object", "direction", "field", "attribute"],
+                properties: {
+                  object: {
+                    type: "string",
+                    enum: ["Lead", "Contact"],
+                    description: "Salesforce object.",
+                  },
+                  direction: {
+                    type: "string",
+                    enum: ["pull", "push"],
+                    description: "Pull from Salesforce or push to Salesforce.",
+                  },
+                  field: {
+                    type: "string",
+                    description: "API name (push to Sequenzy_*__c).",
+                  },
+                  attribute: {
+                    type: "string",
+                    description: "Pull into sf_custom_* only.",
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      required: ["integrationId", "revision", "config"],
     },
   },
   {

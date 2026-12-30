@@ -11,6 +11,7 @@ export const APP_PROTOCOL_VERSION = "2026-01-26";
 const REQUEST_TIMEOUT_MS = 60_000;
 
 export interface ToolResult {
+  _meta?: Record<string, unknown>;
   isError?: boolean;
   structuredContent?: unknown;
   content?: Array<{ type: string; text?: string }>;
@@ -147,6 +148,12 @@ export class AppBridge {
   sendToolListChanged(): void {
     if (this.appCapabilities.tools?.listChanged)
       this.notify("notifications/tools/list_changed");
+  }
+
+  async openLink(url: string) {
+    return this.request("ui/open-link", { url }) as Promise<{
+      isError?: boolean;
+    }>;
   }
 
   async callServerTool(params: {

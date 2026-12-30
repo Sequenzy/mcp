@@ -97,9 +97,9 @@ const COMPACT_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
   get_sequence_recurring_enrollment:
     "Read a manual-trigger sequence's recurring enrollment schedule (audience, daily/weekly/monthly cadence, and next run).",
   get_tracking_settings:
-    "Read company open, click, and reply tracking defaults (account-wide and Transactional API), link tracking domain, and signup consent settings.",
+    "Read company open, click, and reply tracking defaults (account-wide and Transactional API), link tracking domain, and signup consent and blocklists.",
   update_tracking_settings:
-    "Update account-wide and Transactional API open, click, and reply tracking defaults and signup consent settings.",
+    "Update account-wide and Transactional API open, click, and reply tracking defaults and signup consent and blocklists.",
   get_email_design_system:
     "Read the company's email design system (colors, typography, layout, tone) applied to AI-generated campaigns and sequences.",
   list_sequence_templates:
@@ -423,7 +423,7 @@ export function compactToolSchema(
       const formatSuffix = hasFormatHint
         ? " Preserves step's Style > Format (pass `emailPreset` to change)."
         : "";
-      const basePointer = `Sequenzy email blocks (same format, styles, conditions, merge tags as \`${options.canonicalBlocksTool}.blocks\`; call \`get_email_block_schema\` for fields).${formatSuffix}`;
+      const basePointer = `Same as \`${options.canonicalBlocksTool}.blocks\` and \`get_email_block_schema\`.${formatSuffix}`;
       desc = [basePointer, notice].filter(Boolean).join(" ");
     }
 
