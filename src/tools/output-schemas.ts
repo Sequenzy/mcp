@@ -4012,6 +4012,16 @@ export const outputPropertiesByToolName: Record<
     subscribers: resourceListOutputProperty("subscriber"),
     pagination: objectOutputProperty("Pagination metadata."),
   },
+  get_workspace_sso: {
+    sso: objectOutputProperty(
+      "Workspace SSO status, revision and browser links."
+    ),
+  },
+  update_workspace_sso: {
+    sso: objectOutputProperty(
+      "Updated SSO status, revision and browser links."
+    ),
+  },
   list_team_members: {
     members: resourceListOutputProperty("team member"),
     invitations: resourceListOutputProperty("team invitation"),

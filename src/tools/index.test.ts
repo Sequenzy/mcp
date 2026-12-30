@@ -16669,6 +16669,55 @@ describe("team tools", () => {
     mockApiRequest.mockClear();
   });
 
+  it("requires a workspace and forwards only the confirmed SSO policy and revision", async () => {
+    expect(
+      tools.find((t) => t.name === "update_workspace_sso")?.inputSchema.required
+    ).toEqual(["companyId", "action", "revision"]);
+    mockApiRequest.mockResolvedValueOnce({ success: true, sso: {} });
+    await handleToolCall("get_workspace_sso", { companyId: "a" });
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "GET",
+      "/api/v1/team/sso",
+      undefined,
+      "a"
+    );
+    mockApiRequest.mockResolvedValueOnce({ success: true, sso: {} });
+    await handleToolCall("update_workspace_sso", {
+      companyId: "a",
+      action: "disable",
+      revision: "rev",
+    });
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "POST",
+      "/api/v1/team/sso",
+      { action: "disable", revision: "rev" },
+      "a"
+    );
+    for (const action of ["promote", "cancelRotation"]) {
+      mockApiRequest.mockResolvedValueOnce({ success: true, sso: {} });
+      await handleToolCall("update_workspace_sso", {
+        companyId: "a",
+        action,
+        revision: "updated",
+      });
+      expect(mockApiRequest).toHaveBeenCalledWith(
+        "POST",
+        "/api/v1/team/sso",
+        { action, revision: "updated" },
+        "a"
+      );
+    }
+    expect(
+      (
+        await handleToolCall("update_workspace_sso", {
+          companyId: "a",
+          action: "configure",
+          revision: "rev",
+        })
+      ).isError
+    ).toBe(true);
+  });
+
   it("lists team members", async () => {
     mockApiRequest.mockResolvedValueOnce({
       success: true,

@@ -153,6 +153,7 @@ export const READ_ONLY_TOOL_NAMES = new Set([
   "list_sequence_events",
   "list_email_metrics",
   "get_subscriber_activity",
+  "get_workspace_sso",
   "list_team_members",
   "get_inbox_address",
   "list_conversations",
@@ -205,6 +206,7 @@ export const READ_ONLY_TOOL_NAMES = new Set([
 ]);
 
 export const MUTATING_TOOL_NAMES = new Set([
+  "update_workspace_sso",
   "discover_marketo_migration",
   "approve_migration_plan",
   "start_migration",
@@ -917,6 +919,7 @@ export const ADDITIVE_TOOL_NAMES = new Set([
 ]);
 
 export const DESTRUCTIVE_TOOL_NAMES = new Set([
+  "update_workspace_sso",
   "approve_migration_plan",
   "start_migration",
   "cancel_migration",

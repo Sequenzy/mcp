@@ -19,6 +19,34 @@ export async function handleTeamInboxWebhookTools(
   let result: unknown;
 
   switch (name) {
+    case "get_workspace_sso":
+    case "update_workspace_sso": {
+      const companyId = requiredString(name, args, "companyId");
+      if (name === "get_workspace_sso")
+        result = await apiRequest(
+          "GET",
+          "/api/v1/team/sso",
+          undefined,
+          companyId
+        );
+      else {
+        const action = requiredAllowedString(name, args, "action", [
+          "enforce",
+          "promote",
+          "cancelRotation",
+          "disable",
+          "remove",
+        ]);
+        const revision = requiredString(name, args, "revision");
+        result = await apiRequest(
+          "POST",
+          "/api/v1/team/sso",
+          { action, revision },
+          companyId
+        );
+      }
+      break;
+    }
     case "list_team_members": {
       const companyId = args.companyId as string | undefined;
       result = await apiRequest("GET", "/api/v1/team", undefined, companyId);

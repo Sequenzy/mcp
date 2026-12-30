@@ -892,6 +892,28 @@ describe("integration tool routing", () => {
     expect(mockApiRequest).not.toHaveBeenCalled();
   });
 
+  it("offers Waffo Pancake and forwards the store ID without credentials", async () => {
+    const connect = tools.find((tool) => tool.name === "connect_integration");
+    const provider = (
+      connect?.inputSchema.properties as Record<string, { enum?: string[] }>
+    )["provider"];
+    expect(provider?.enum).toContain("waffo");
+    expect(
+      (await handleToolCall("connect_integration", { provider: "waffo" }))
+        .isError
+    ).toBe(true);
+    const input = { provider: "waffo", providerAccountId: "STO_123" };
+    expect(
+      (await handleToolCall("connect_integration", input)).isError
+    ).toBeFalsy();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "POST",
+      "/api/v1/integrations/connect",
+      input,
+      undefined
+    );
+  });
+
   it("lists sparkloop as a connectable provider", () => {
     const connect = tools.find((tool) => tool.name === "connect_integration");
     const provider = (

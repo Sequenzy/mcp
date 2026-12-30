@@ -12,13 +12,14 @@ export const integrationToolDefinitions: Tool[] = [
   {
     name: "disconnect_integration",
     description:
-      "Disconnect a Salesforce, Lemon Squeezy or SparkLoop integration and stop live ingestion and sync. Revokes Salesforce access or removes the managed provider webhook; manual webhooks remain. Local disconnection succeeds even if provider cleanup fails: inspect cleanupWarning. Repeating the call retries Lemon Squeezy cleanup; for SparkLoop, delete the leftover webhook in SparkLoop. Other providers require the dashboard. Requires integrations:manage and owner/admin access.",
+      "Disconnect a Waffo Pancake, Salesforce, Lemon Squeezy or SparkLoop integration and stop live ingestion and sync. Revokes Salesforce access or removes the managed provider webhook; manual webhooks remain. Local disconnection succeeds even if provider cleanup fails: inspect cleanupWarning. Repeating the call retries Lemon Squeezy cleanup; for SparkLoop, delete the leftover webhook in SparkLoop. Other providers require the dashboard. Requires integrations:manage and owner/admin access.",
     inputSchema: {
       type: "object",
       properties: {
         integrationId: {
           type: "string",
-          description: "Salesforce, Lemon Squeezy or SparkLoop integration ID.",
+          description:
+            "Waffo Pancake, Salesforce, Lemon Squeezy or SparkLoop integration ID.",
         },
         companyId: {
           type: "string",
@@ -31,14 +32,14 @@ export const integrationToolDefinitions: Tool[] = [
   {
     name: "connect_integration",
     description:
-      "Connect an API-key / webhook-secret integration: polar, paddle, dodo, agentaos, lemon_squeezy, whop, revenuecat, superwall, adapty, creem, chargebee, clerk, posthog, segment, mixpanel, amplitude, affonso, attio, or sparkloop. Check list_integration_capabilities first - each connectable provider lists its exact connectFields there. Credentials are validated, stored encrypted, and never returned; payment providers queue their initial revenue backfill automatically. Lemon Squeezy creates a managed signed webhook when webhookSecret is omitted, or uses the supplied secret for manual setup. RevenueCat is webhook-only (no backfill): webhookSecret is the authorization header value configured on the RevenueCat webhook, or its HMAC signing secret. Superwall is webhook-only too and needs only webhookSecret: the whsec_ signing secret of the Superwall webhook pointed at the returned webhookUrl. Mixpanel and Amplitude need only webhookSecret, a strong random value you choose: Mixpanel sends it as the Basic auth password of its webhook destination (any username, the dashboard suggests sequenzy) and syncs cohorts as mixpanel-<cohort> tags; Amplitude sends it in an X-Webhook-Secret header and streams events (product.*), user properties, and cohorts (amplitude-<cohort> tags). Sequenzy cannot show the secret again, so give it to the user once. Attio is outbound-only and has no webhookUrl. SparkLoop needs only apiKey; Sequenzy registers the SparkLoop webhook itself with a secret in its URL (webhookSecret, the account's SparkLoop-Token, is optional), and an account with several publications needs providerAccountId (the 400 error lists them in publications). Reconnecting replaces stored credentials. OAuth and app-install providers (Stripe, Shopify, Supabase, GitHub, WooCommerce, Meta) are rejected with guidance: their flows need a human in the dashboard. SECURITY: only pass credentials the user explicitly provided for this purpose; suggest the CLI (`sequenzy integrations connect`) or dashboard when the user prefers keeping secrets out of the conversation.",
+      "Connect an integration: polar, paddle, dodo, agentaos, lemon_squeezy, whop, revenuecat, waffo, superwall, adapty, creem, chargebee, clerk, posthog, segment, mixpanel, amplitude, affonso, attio, or sparkloop. Check list_integration_capabilities first - each connectable provider lists its exact connectFields there. Credentials are validated, stored encrypted, and never returned; most payment providers queue an initial revenue backfill. Waffo Pancake (waffo) uses only providerAccountId (STO_...). Add the returned webhookUrl in Settings → Webhooks. No backfill. Lemon Squeezy creates a managed signed webhook when webhookSecret is omitted, or uses the supplied secret for manual setup. RevenueCat is webhook-only (no backfill): webhookSecret is the authorization header value configured on the RevenueCat webhook, or its HMAC signing secret. Superwall is webhook-only too and needs only webhookSecret: the whsec_ signing secret of the Superwall webhook pointed at the returned webhookUrl. Mixpanel and Amplitude need only webhookSecret, a strong random value you choose: Mixpanel sends it as the Basic auth password of its webhook destination (any username, the dashboard suggests sequenzy) and syncs cohorts as mixpanel-<cohort> tags; Amplitude sends it in an X-Webhook-Secret header and streams events (product.*), user properties, and cohorts (amplitude-<cohort> tags). Sequenzy cannot show the secret again, so give it to the user once. Attio is outbound-only and has no webhookUrl. SparkLoop needs only apiKey; Sequenzy registers the SparkLoop webhook itself with a secret in its URL (webhookSecret, the account's SparkLoop-Token, is optional), and an account with several publications needs providerAccountId (the 400 error lists them in publications). Reconnecting replaces stored credentials. OAuth and app-install providers (Stripe, Shopify, Supabase, GitHub, WooCommerce, Meta) are rejected with guidance: their flows need a human in the dashboard. SECURITY: only pass credentials the user explicitly provided for this purpose; suggest the CLI (`sequenzy integrations connect`) or dashboard when the user prefers keeping secrets out of the conversation.",
     inputSchema: {
       type: "object",
       properties: {
         provider: {
           type: "string",
           description:
-            "Provider to connect: polar, paddle, dodo, agentaos, lemon_squeezy, whop, revenuecat, superwall, adapty, creem, chargebee, clerk, posthog, segment, mixpanel, amplitude, affonso, attio, or sparkloop.",
+            "Provider to connect: polar, paddle, dodo, agentaos, lemon_squeezy, whop, revenuecat, waffo, superwall, adapty, creem, chargebee, clerk, posthog, segment, mixpanel, amplitude, affonso, attio, or sparkloop.",
           enum: [
             "polar",
             "paddle",
@@ -47,6 +48,7 @@ export const integrationToolDefinitions: Tool[] = [
             "lemon_squeezy",
             "whop",
             "revenuecat",
+            "waffo",
             "superwall",
             "adapty",
             "creem",
@@ -69,12 +71,12 @@ export const integrationToolDefinitions: Tool[] = [
         webhookSecret: {
           type: "string",
           description:
-            "Signing secret for the provider webhook. Optional for lemon_squeezy: omit it for managed provisioning, or provide 16-40 characters for manual fallback. Optional for sparkloop. Required for every other provider except attio, which is outbound-only. For Chargebee, pass username:password. For revenuecat, pass at least 16 characters: the authorization header value set on the RevenueCat webhook, or its HMAC signing secret. For superwall, pass the webhook's whsec_ signing secret. For adapty, pass at least 16 characters: the authorization header value set on the Adapty webhook. For segment, use 16-153 UTF-8 bytes. For mixpanel and amplitude, use 16-153 characters without spaces or colons: the Basic auth password (Mixpanel) or X-Webhook-Secret header value (Amplitude) you will configure. For sparkloop, omit it: Sequenzy authenticates deliveries with a secret in the webhook URL it registers. Pass the account's webhook authentication token only to verify the SparkLoop-Token header instead.",
+            "Signing secret for the provider webhook. Optional for lemon_squeezy: omit it for managed provisioning, or provide 16-40 characters for manual fallback. Optional for sparkloop. Unused by waffo or attio. Required for other providers. For Chargebee, pass username:password. For revenuecat, pass at least 16 characters: the authorization header value set on the RevenueCat webhook, or its HMAC signing secret. For superwall, pass the webhook's whsec_ signing secret. For adapty, pass at least 16 characters: the authorization header value set on the Adapty webhook. For segment, use 16-153 UTF-8 bytes. For mixpanel and amplitude, use 16-153 characters without spaces or colons: the Basic auth password (Mixpanel) or X-Webhook-Secret header value (Amplitude) you will configure. For sparkloop, omit it: Sequenzy authenticates deliveries with a secret in the webhook URL it registers. Pass the account's webhook authentication token only to verify the SparkLoop-Token header instead.",
         },
         providerAccountId: {
           type: "string",
           description:
-            "Provider account id, required for paddle (seller ID), dodo (business ID), lemon_squeezy (numeric store ID), whop (company ID, biz_...), creem (store ID), and chargebee (site name). Polar and agentaos resolve it from the API key, and revenuecat does too unless the key can access several projects (then pass the RevenueCat project ID, proj...); clerk, superwall, adapty, posthog, segment, mixpanel, amplitude, and affonso do not use one. For sparkloop it is the SparkLoop publication ID (pub_...), required only when the account has more than one publication.",
+            "Provider account id, required for waffo (store ID, STO_...), paddle (seller ID), dodo (business ID), lemon_squeezy (numeric store ID), whop (company ID, biz_...), creem (store ID), and chargebee (site name). Polar and agentaos resolve it from the API key, and revenuecat does too unless the key can access several projects (then pass the RevenueCat project ID, proj...); clerk, superwall, adapty, posthog, segment, mixpanel, amplitude, and affonso do not use one. For sparkloop it is the SparkLoop publication ID (pub_...), required only when the account has more than one publication.",
         },
         settings: {
           type: "object",
@@ -257,7 +259,7 @@ export const integrationToolDefinitions: Tool[] = [
   {
     name: "set_integration_sync_enabled",
     description:
-      "Turn a supported integration's future bulk imports and backfills on or off. THIS DOES NOT STOP AN INTEGRATION CREATING CONTACTS: disabling sync only pauses full imports and backfills, while the provider's live webhook keeps writing every new signup or customer as it happens. To change where those contacts land, use set_integration_list_targeting; to stop them arriving at all, use disconnect_integration for Salesforce, Lemon Squeezy or SparkLoop, or disconnect from the dashboard for other providers. Check get_integration.availableActions first; providers without enable_sync or disable_sync are dashboard-managed. Disabling keeps the connection, credentials, and live webhook delivery active, and requires any in-flight sync to finish first. It does not disconnect the integration. Idempotent: setting the current state succeeds with `changed: false`. Requires an API key with the `integrations:manage` scope, which agent-safe keys deliberately do not carry - without it, report the dashboard path (Settings -> Integrations) instead of retrying.",
+      "Turn a supported integration's future bulk imports and backfills on or off. THIS DOES NOT STOP AN INTEGRATION CREATING CONTACTS: disabling sync only pauses full imports and backfills, while the provider's live webhook keeps writing every new signup or customer as it happens. To change where those contacts land, use set_integration_list_targeting; to stop them arriving at all, use disconnect_integration for Waffo Pancake, Salesforce, Lemon Squeezy or SparkLoop, or disconnect from the dashboard for other providers. Check get_integration.availableActions first; providers without enable_sync or disable_sync are dashboard-managed. Disabling keeps the connection, credentials, and live webhook delivery active, and requires any in-flight sync to finish first. It does not disconnect the integration. Idempotent: setting the current state succeeds with `changed: false`. Requires an API key with the `integrations:manage` scope, which agent-safe keys deliberately do not carry - without it, report the dashboard path (Settings -> Integrations) instead of retrying.",
     inputSchema: {
       type: "object",
       properties: {

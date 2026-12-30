@@ -35,6 +35,21 @@ export const OPENAI_JUSTIFICATIONS_PART_6: Readonly<
     openWorld:
       "Reads a single contact's history inside the company's workspace; it does not email the contact or call any third party.",
   },
+  get_workspace_sso: {
+    readOnly: "Reads the workspace sign-in policy and browser setup links.",
+    destructive:
+      "The lookup leaves all memberships and provider settings unchanged.",
+    openWorld:
+      "Only Sequenzy settings are read. Opening the test link is a separate browser action.",
+  },
+  update_workspace_sso: {
+    readOnly: "Changes the workspace sign-in policy or deletes its provider.",
+    destructive:
+      "Changing credentials or requiring SSO affects member access and removing a provider deletes its identity links.",
+    openWorld: "Changes only the workspace policy stored by Sequenzy.",
+    effects:
+      "Members can lose access to the workspace or their linked identities.",
+  },
   list_team_members: {
     readOnly:
       "Lists the company owner, members with their roles, and pending or expired invitations via GET /api/v1/team; roles and invitations are not modified.",

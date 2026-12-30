@@ -789,6 +789,13 @@ the `$email` attribute (read from the event or the RevenueCat API), then by an
 app user ID that is an email address; unmatched events appear as skipped in
 `list_integration_activity`.
 
+For Waffo Pancake, call `connect_integration` with `provider: "waffo"` and
+`providerAccountId` set to the store ID (`STO_...`). Add the returned
+`webhookUrl` under Settings → Webhooks in Waffo. You need no provider
+credentials. Test deliveries appear in Activity. Live events such as
+`waffo.subscription.renewed` can start sequences. There is no backfill.
+After `disconnect_integration`, remove the manual webhook in Waffo.
+
 For Superwall, `connect_integration` on standard MCP takes only a
 `webhookSecret`: the `whsec_` signing secret of the Superwall webhook pointed
 at the returned `webhookUrl`. Superwall has no API key, so the secret's format
@@ -2366,6 +2373,8 @@ that reuses the key, so it is not an exact historical drill-down.
 
 | Tool                              | Description                                                                                                                  |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `get_workspace_sso` | Read SSO status, pending rotation and browser setup and test URLs with an admin personal key and explicit companyId. Never put secrets in chat. |
+| `update_workspace_sso` | With owner confirmation, promote a tested replacement, cancel a rotation, enforce tested SSO, disable enforcement or remove an optional provider using companyId and the current revision. |
 | `list_team_members`               | List team members and pending invitations.                                                                                   |
 | `invite_team_member`              | Invite a teammate as admin or viewer, with optional billing access.                                                          |
 | `cancel_team_invitation`          | Cancel a pending team invitation.                                                                                            |

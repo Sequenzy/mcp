@@ -473,7 +473,7 @@ export const OPENAI_JUSTIFICATIONS_PART_1: Readonly<
   },
   disconnect_integration: {
     readOnly:
-      "Stops the selected Salesforce, Lemon Squeezy or SparkLoop integration and clears managed access.",
+      "Stops the selected Waffo Pancake, Salesforce, Lemon Squeezy or SparkLoop integration and clears any managed access.",
     destructive:
       "Live sync stops immediately. Reconnection is required to resume. Requires owner or admin access and integrations:manage.",
     openWorld:

@@ -80,10 +80,12 @@ export async function handleIntegrationTools(
     case "connect_integration": {
       const provider = requiredString("connect_integration", args, "provider");
       // Attio registers its own webhook, so it has no webhook secret; Lemon
-      // Squeezy and SparkLoop generate one when it is omitted. Every other
+      // Squeezy and SparkLoop generate one. Waffo uses a platform key. Every other
       // connectable provider still needs one so the agent fails locally
       // instead of round-tripping a 400.
-      if (
+      if (provider === "waffo") {
+        requiredString("connect_integration", args, "providerAccountId");
+      } else if (
         provider !== "attio" &&
         provider !== "lemon_squeezy" &&
         provider !== "sparkloop"
@@ -113,8 +115,10 @@ export async function handleIntegrationTools(
         "/api/v1/integrations/connect",
         {
           provider,
-          ...(webhookSecret ? { webhookSecret } : {}),
-          ...(typeof args.apiKey === "string" && args.apiKey
+          ...(provider !== "waffo" && webhookSecret ? { webhookSecret } : {}),
+          ...(provider !== "waffo" &&
+          typeof args.apiKey === "string" &&
+          args.apiKey
             ? { apiKey: args.apiKey }
             : {}),
           ...(typeof args.providerAccountId === "string" &&

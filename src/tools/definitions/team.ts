@@ -2,6 +2,41 @@ import type { Tool } from "../../mcp-types.js";
 
 export const teamToolDefinitions: Tool[] = [
   {
+    name: "get_workspace_sso",
+    description:
+      "Read workspace single sign-on (SSO) status, pending rotation, revision and setup, test and sign-in URLs with an admin personal key. Have the administrator enter or rotate provider credentials at settingsUrl and complete testUrl in their own browser. Never collect client secrets or assertions in chat.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: { type: "string", description: "Explicit workspace ID." },
+      },
+      required: ["companyId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "update_workspace_sso",
+    description:
+      "As owner, require a tested provider, make it optional, remove an optional provider, promote a tested replacement credential or cancel a rotation. Confirm the workspace and action first. Enforcing blocks member personal keys. Removing clears the linked identities. Use get_workspace_sso for the revision and browser setup link.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        companyId: { type: "string", description: "Explicit workspace ID." },
+        revision: {
+          type: "string",
+          description: "Current provider revision from get_workspace_sso.",
+        },
+        action: {
+          type: "string",
+          enum: ["enforce", "disable", "remove", "promote", "cancelRotation"],
+          description: "Owner-confirmed policy change.",
+        },
+      },
+      required: ["companyId", "action", "revision"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "list_team_members",
     description:
       "List team members for the company, including the owner, members with their roles, and pending or expired invitations.",
