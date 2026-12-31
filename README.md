@@ -415,8 +415,10 @@ remain covered by the usage restriction above rather than by the filter.
 All stdio MCP clients use the same command:
 
 - Command: `npx`
-- Args: `-y @sequenzy/mcp`
+- Args: `-y @sequenzy/mcp@0.0.290`
 - Required env: `SEQUENZY_API_KEY=seq_user_your_key_here`
+
+The examples pin an exact version, so a new release only runs with your API key after you choose to update. To find the current version, run `npm view @sequenzy/mcp version`.
 
 Optional environment variables:
 
@@ -435,7 +437,7 @@ Add this to your Claude Desktop config:
   "mcpServers": {
     "sequenzy": {
       "command": "npx",
-      "args": ["-y", "@sequenzy/mcp"],
+      "args": ["-y", "@sequenzy/mcp@0.0.290"],
       "env": {
         "SEQUENZY_API_KEY": "seq_user_your_key_here"
       }
@@ -449,13 +451,13 @@ Restart Claude Desktop after editing the config.
 ### Claude Code
 
 ```bash
-claude mcp add --scope user --env=SEQUENZY_API_KEY=seq_user_your_key_here sequenzy -- npx -y @sequenzy/mcp
+claude mcp add --scope user --env=SEQUENZY_API_KEY=seq_user_your_key_here sequenzy -- npx -y @sequenzy/mcp@0.0.290
 ```
 
 On native Windows, wrap `npx` with `cmd /c`:
 
 ```bash
-claude mcp add --scope user --env=SEQUENZY_API_KEY=seq_user_your_key_here sequenzy -- cmd /c npx -y @sequenzy/mcp
+claude mcp add --scope user --env=SEQUENZY_API_KEY=seq_user_your_key_here sequenzy -- cmd /c npx -y @sequenzy/mcp@0.0.290
 ```
 
 For a shared project config, use `.mcp.json`:
@@ -465,7 +467,7 @@ For a shared project config, use `.mcp.json`:
   "mcpServers": {
     "sequenzy": {
       "command": "npx",
-      "args": ["-y", "@sequenzy/mcp"],
+      "args": ["-y", "@sequenzy/mcp@0.0.290"],
       "env": {
         "SEQUENZY_API_KEY": "seq_user_your_key_here"
       }
@@ -477,7 +479,7 @@ For a shared project config, use `.mcp.json`:
 ### Codex
 
 ```bash
-codex mcp add sequenzy --env SEQUENZY_API_KEY=seq_user_your_key_here -- npx -y @sequenzy/mcp
+codex mcp add sequenzy --env SEQUENZY_API_KEY=seq_user_your_key_here -- npx -y @sequenzy/mcp@0.0.290
 codex mcp list
 ```
 
@@ -486,7 +488,7 @@ Manual Codex config in `~/.codex/config.toml`:
 ```toml
 [mcp_servers.sequenzy]
 command = "npx"
-args = ["-y", "@sequenzy/mcp"]
+args = ["-y", "@sequenzy/mcp@0.0.290"]
 
 [mcp_servers.sequenzy.env]
 SEQUENZY_API_KEY = "seq_user_your_key_here"
@@ -509,7 +511,7 @@ For a manual local stdio setup instead, add this to `~/.cursor/mcp.json`:
   "mcpServers": {
     "sequenzy": {
       "command": "npx",
-      "args": ["-y", "@sequenzy/mcp"],
+      "args": ["-y", "@sequenzy/mcp@0.0.290"],
       "env": {
         "SEQUENZY_API_KEY": "seq_user_your_key_here"
       }
@@ -535,7 +537,7 @@ VS Code uses a `servers` object:
     "sequenzy": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@sequenzy/mcp"],
+      "args": ["-y", "@sequenzy/mcp@0.0.290"],
       "env": {
         "SEQUENZY_API_KEY": "seq_user_your_key_here"
       }
@@ -546,7 +548,7 @@ VS Code uses a `servers` object:
 
 ### Other MCP Clients
 
-For OpenClaw, Hermes, and other MCP-compatible clients, point the client at `npx -y @sequenzy/mcp` and set `SEQUENZY_API_KEY`.
+For OpenClaw, Hermes, and other MCP-compatible clients, point the client at `npx -y @sequenzy/mcp@0.0.290` and set `SEQUENZY_API_KEY`.
 
 ## Getting an API Key
 
