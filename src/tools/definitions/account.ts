@@ -500,7 +500,7 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
   {
     name: "get_shopify_automation_settings",
     description:
-      "Get the connected Shopify store's automation settings: browse abandonment (emails shoppers who viewed a product but didn't buy), cart abandonment (fires ecommerce.cart_abandoned with the full cart after the cart sits inactive), and price drop alerts (emails recent viewers when a product's price falls). Returns the effective values with platform defaults applied.",
+      "Get Shopify automation settings with defaults for browse abandonment, cart abandonment and price drops (built-in email off by default). Browse and cart emails require an active sequence. The events are ecommerce.browse_abandoned, ecommerce.cart_abandoned and ecommerce.price_drop.",
     inputSchema: {
       type: "object",
       properties: {
@@ -516,7 +516,7 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
   {
     name: "update_shopify_automation_settings",
     description:
-      "Update the connected Shopify store's browse-abandonment, cart-abandonment, and/or price-drop automation settings. Partial update: omitted sections are untouched, omitted fields within a section keep their current value, and passing null for a section resets it to the platform defaults (browse abandonment: on, 2h delay, 24h cooldown; cart abandonment: on, 1h inactivity, 24h cooldown; price drop: on, 5% minimum drop, 30-day viewer lookback, 7-day cooldown).",
+      "Update Shopify browse abandonment, cart abandonment and price drop settings. Omitted fields keep their values. Pass null to reset a section. Browse and cart events default to on with a 24h cooldown and delays of 2h and 1h respectively. Price drop events default to on with a 5% threshold, 30-day lookback and 7-day cooldown. The built-in price drop email defaults to off.",
     inputSchema: {
       type: "object",
       properties: {
@@ -527,8 +527,7 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
         },
         browseAbandonment: {
           type: ["object", "null"],
-          description:
-            "Browse abandonment settings, or null to reset to defaults.",
+          description: "Null restores browse defaults.",
           properties: {
             enabled: { type: "boolean" },
             delayHours: {
@@ -536,37 +535,33 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
               exclusiveMinimum: 0,
               maximum: 168,
               description:
-                "Hours to wait after a product view before checking for abandonment (default 2).",
+                "Hours after a view to check for abandonment (default 2).",
             },
             cooldownHours: {
               type: "number",
               exclusiveMinimum: 0,
               maximum: 720,
-              description:
-                "Minimum hours between browse-abandoned events per subscriber (default 24).",
+              description: "Hours between events per subscriber (default 24).",
             },
           },
           additionalProperties: false,
         },
         cartAbandonment: {
           type: ["object", "null"],
-          description:
-            "Cart abandonment settings, or null to reset to defaults.",
+          description: "Null restores cart defaults.",
           properties: {
             enabled: { type: "boolean" },
             delayHours: {
               type: "number",
               exclusiveMinimum: 0,
               maximum: 168,
-              description:
-                "Hours of cart inactivity before the cart counts as abandoned (default 1).",
+              description: "Inactive hours before abandonment (default 1).",
             },
             cooldownHours: {
               type: "number",
               exclusiveMinimum: 0,
               maximum: 720,
-              description:
-                "Minimum hours between cart-abandoned events per subscriber (default 24).",
+              description: "Hours between events per subscriber (default 24).",
             },
             expireAfterHours: {
               type: "number",
@@ -580,29 +575,37 @@ The response shows 'companies' (all available) and 'selectedCompanyId' (currentl
         },
         priceDrop: {
           type: ["object", "null"],
-          description: "Price drop settings, or null to reset to defaults.",
+          description: "Null restores price drop defaults.",
           properties: {
-            enabled: { type: "boolean" },
+            enabled: {
+              type: "boolean",
+              description:
+                "true also enables defaultEmailEnabled unless that is false.",
+            },
+            defaultEmailEnabled: {
+              type: "boolean",
+              description:
+                "Built-in email when no sequence handles a drop (default false). true also turns events on.",
+            },
             minPercent: {
               type: "number",
               exclusiveMinimum: 0,
               maximum: 95,
-              description:
-                "Minimum price decrease percent to alert on (default 5).",
+              description: "Minimum drop in percent (default 5).",
             },
             lookbackDays: {
               type: "number",
               exclusiveMinimum: 0,
               maximum: 90,
               description:
-                "How many days back product viewers qualify as the audience (default 30).",
+                "Look back this many days for product views (default 30).",
             },
             cooldownDays: {
               type: "number",
               exclusiveMinimum: 0,
               maximum: 90,
               description:
-                "Minimum days between price-drop events per subscriber and product (default 7).",
+                "Days between events per subscriber and product (default 7).",
             },
           },
           additionalProperties: false,
@@ -1583,7 +1586,7 @@ Requires the companies:manage scope and owner or admin access to the company.`,
   {
     name: "get_tracking_settings",
     description:
-      "Get the company's email tracking and signup consent configuration: account-wide and Transactional API open/click defaults, unsubscribe tracking, opt-in strict bot filtering, default attribution window, automatic UTM tagging, the company tracking domain (shared by every sending domain) and its verification status, inbound reply-tracking settings, the signup domain and country blocklists, and whether double opt-in is required for new contacts. Use this to audit measurement readiness, to explain why opens or clicks may not be recorded, and to check how contacts enter the list before investigating bot or alias signups.",
+      "Get the company's email tracking and signup consent configuration: account-wide and Transactional API open/click defaults, unsubscribe tracking, opt-in strict bot filtering, default attribution window, automatic UTM tagging, the company tracking domain (shared by every sending domain) and its verification status, inbound reply-tracking settings, the signup domain and country blocklists, whether double opt-in is required for new contacts, and whether one-click confirmation is enabled. Use this to audit measurement readiness, to explain why opens or clicks may not be recorded, and to check how contacts enter the list before investigating bot or alias signups.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1598,7 +1601,7 @@ Requires the companies:manage scope and owner or admin access to the company.`,
   {
     name: "update_tracking_settings",
     description:
-      "Update the company's email tracking defaults: account-wide open and click tracking, narrower open, click, and reply defaults for Transactional API sends, unsubscribe tracking, opt-in strict bot filtering, the default attribution window, and automatic UTM tagging, plus signup domain and country blocklists and double opt-in for new contacts. Applies to emails sent afterwards; already-sent emails keep the links they were rendered with. Transactional API defaults cannot enable an account-wide setting that is off, and an individual send may opt out again. Provide at least one field. Account-wide reply tracking (inbound email, reply domain mode, reply forwarding) is on update_company. The company tracking domain is managed with set_tracking_domain, verify_tracking_domain and remove_tracking_domain.",
+      "Update the company's email tracking defaults: account-wide open and click tracking, narrower open, click, and reply defaults for Transactional API sends, unsubscribe tracking, opt-in strict bot filtering, the default attribution window, and automatic UTM tagging, plus signup domain and country blocklists and double opt-in for new contacts. Tracking defaults apply to future sends. One-click confirmation and redirect changes also apply to existing valid links. Transactional API defaults cannot enable an account-wide setting that is off, and an individual send may opt out again. Provide at least one field. Account-wide reply tracking (inbound email, reply domain mode, reply forwarding) is on update_company. The company tracking domain is managed with set_tracking_domain, verify_tracking_domain and remove_tracking_domain.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1669,7 +1672,12 @@ Requires the companies:manage scope and owner or admin access to the company.`,
         doubleOptInEnabled: {
           type: "boolean",
           description:
-            "Require email confirmation before a new contact becomes subscribed. When on, contacts added by forms, the API, and integrations start pending and receive a confirmation email; they only become active after clicking it, and they are never sent marketing email while pending. This is the account-wide default that the per-write optInMode on add_subscriber overrides. Use it to stop bot and alias signups from landing in the list as active contacts. Enabling it requires a sender profile and provisions the confirmation email automatically if the account has none; it does not retroactively unsubscribe existing active contacts.",
+            "Require email confirmation before a new contact becomes subscribed. When on, contacts added by forms, the API, and integrations start pending and receive a confirmation email; they only become active after confirming, and they are never sent marketing email while pending. This is the account-wide default that the per-write optInMode on add_subscriber overrides. Use it to stop bot and alias signups from landing in the list as active contacts. Enabling it requires a sender profile and provisions the confirmation email automatically if the account has none; it does not retroactively unsubscribe existing active contacts.",
+        },
+        doubleOptInOneClick: {
+          type: "boolean",
+          description:
+            "Let a click on a double opt-in email link confirm in supported browsers. Off by default. Some email scanners can confirm automatically. Applies to all workspace confirmation links, including forms, without changing who must confirm.",
         },
         doubleOptInRedirectUrl: {
           type: ["string", "null"],

@@ -62,6 +62,15 @@ describe("OpenAI tools/list size", () => {
     );
   });
 
+  it("describes the actual Shopify events and the built-in email default", () => {
+    const read = openAiTools().find(
+      (tool) => tool.name === "get_shopify_automation_settings"
+    );
+    expect(read?.description).toContain("price drops");
+    expect(read?.description).toContain("off by default");
+    expect(read?.description).not.toContain("back-in-stock");
+  });
+
   it("collapses large repeated subtrees after their first use", () => {
     const big = {
       type: "object",

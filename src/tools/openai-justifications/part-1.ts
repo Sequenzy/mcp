@@ -105,9 +105,9 @@ export const OPENAI_JUSTIFICATIONS_PART_1: Readonly<
     destructive:
       "Destructive: provided fields overwrite current values and null resets a whole section to platform defaults, discarding custom values. Turning a section off stops the matching ecommerce events from firing, so sequences built on them stop starting until it is turned back on.",
     openWorld:
-      "Open world: an enabled section (or a reset to defaults, which are on) fires browse, cart and price-drop events into the sequences they start, which then email shoppers.",
+      "Open world: an enabled section (or a reset to defaults, which keep events on) fires browse, cart and price-drop events into the sequences they start, which then email shoppers. Turning price drops on also sends a built-in email when no sequence handles the drop.",
     effects:
-      "Enabled sections fire browse, cart and price-drop events that start sequences emailing shoppers.",
+      "Enabled sections fire events that start sequences emailing shoppers; price drops can also send a built-in email.",
   },
   get_sync_rules: {
     readOnly:

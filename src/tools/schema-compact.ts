@@ -109,7 +109,7 @@ const COMPACT_TOOL_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
   list_integration_suggestions:
     "Suggest integrations to connect next based on tools detected on the company's website during onboarding.",
   get_shopify_automation_settings:
-    "Read connected Shopify store automation settings (browse abandonment, abandoned cart, post-purchase, back-in-stock).",
+    "Read Shopify settings for browse and cart abandonment and price drops (built-in email off by default).",
   list_recipient_suppressions:
     "List suppressed recipient addresses this company cannot email (hard bounces, complaints, and global invalid-recipient blocks).",
   list_poll_responses:

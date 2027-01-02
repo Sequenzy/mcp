@@ -973,6 +973,12 @@ per-subscriber cooldown. Use `update_shopify_automation_settings` to change the
 abandonment or price-drop settings. Timing values must be positive;
 `delayHours` is capped at 168 and `cooldownHours` at 720.
 
+Shopify price-drop events are also on by default and start any sequence
+listening for `ecommerce.price_drop`. The built-in price-drop email is off until
+the merchant turns it on with `priceDrop.enabled: true` or
+`priceDrop.defaultEmailEnabled: true`. Send `defaultEmailEnabled: false` to keep
+the events without the email.
+
 ### Subscribers
 
 | Tool                          | Description                                                                                                                                        |
@@ -1665,6 +1671,9 @@ and `footerLineHeight` (1-2), and apply to footer blocks too. The double opt-in
 confirmation email (`consent.doubleOptInEmailId` from `get_tracking_settings`)
 is edited with `update_template`; new content must keep
 `{{DOUBLE_OPT_IN_URL}}` or the update fails.
+
+Read `consent.doubleOptInOneClick` with `get_tracking_settings`. Set `doubleOptInOneClick` with `update_tracking_settings` only when requested. It affects all valid confirmation links, including previously sent emails. Some scanners may confirm automatically. The default (`false`) requires a second click.
+
 While a saved AI style exists (`get_email_ai_style`), AI-written emails keep its
 design, header and footer until it is cleared.
 

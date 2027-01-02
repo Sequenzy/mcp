@@ -749,6 +749,7 @@ describe("account tools", () => {
     });
     expect(properties?.["priceDrop"]).toMatchObject({
       properties: {
+        defaultEmailEnabled: { type: "boolean" },
         minPercent: { type: "number", exclusiveMinimum: 0, maximum: 95 },
       },
     });
@@ -1770,6 +1771,30 @@ describe("read-only audit tools", () => {
         })
       ).isError
     ).toBe(true);
+  });
+
+  it("accepts only booleans for one-click confirmation and forwards false", async () => {
+    expect(
+      tools.find((tool) => tool.name === "update_tracking_settings")
+        ?.inputSchema.properties
+    ).toMatchObject({ doubleOptInOneClick: { type: "boolean" } });
+    const args = { companyId: "company_123", doubleOptInOneClick: false };
+    const invalid = await handleToolCall("update_tracking_settings", {
+      ...args,
+      doubleOptInOneClick: "false",
+    });
+    expect(invalid.isError).toBe(true);
+    mockApiRequest.mockResolvedValueOnce({
+      success: true,
+      consent: { doubleOptInOneClick: false },
+    });
+    await handleToolCall("update_tracking_settings", args);
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      "PATCH",
+      "/api/v1/tracking-settings",
+      { doubleOptInOneClick: false },
+      "company_123"
+    );
   });
 
   it("forwards doubleOptInEnabled and surfaces the consent block", async () => {

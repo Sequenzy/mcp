@@ -861,6 +861,7 @@ export const TRACKING_SETTINGS_UPDATE_FIELDS = [
   "emailContentStorageEnabled",
   "defaultAttributionWindowHours",
   "doubleOptInEnabled",
+  "doubleOptInOneClick",
   "blockedSignupDomains",
   "blockedSignupCountries",
   "doubleOptInRedirectUrl",
@@ -915,6 +916,7 @@ export function buildUpdateTrackingSettingsBody(
     "unsubscribeTrackingEnabled",
     "emailContentStorageEnabled",
     "doubleOptInEnabled",
+    "doubleOptInOneClick",
     "autoUtmEnabled",
   ] as const) {
     if (args[key] !== undefined && typeof args[key] !== "boolean") {
